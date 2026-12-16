@@ -23,7 +23,7 @@ ssh_args=(-i "$ssh_dir/id" -o BatchMode=yes -o StrictHostKeyChecking=yes -o "Use
 remote="${DEPLOY_USER}@${DEPLOY_HOST}"
 stage="${DEPLOY_ROOT}/.staging/${version}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 ssh "${ssh_args[@]}" -p "$DEPLOY_PORT" "$remote" "mkdir -p '$stage' '$DEPLOY_ROOT/releases'"
-scp "${ssh_args[@]}" -P "$DEPLOY_PORT" "release/$file" "release/$file.sig" release/SHA256SUMS release/latest.json "$remote:$stage/"
+scp "${ssh_args[@]}" -P "$DEPLOY_PORT" "release/$file" "release/$file.sig" release/SHA256SUMS release/latest.json release/index.html "$remote:$stage/"
 ssh "${ssh_args[@]}" -p "$DEPLOY_PORT" "$remote" bash -s -- "$DEPLOY_ROOT" "$stage" "$version" <<'REMOTE'
 set -euo pipefail
 root=$1
@@ -59,6 +59,8 @@ if os.path.exists(current_path):
         raise SystemExit('Refusing to replace latest with an older release')
 os.chmod(incoming_path, 0o644)
 os.replace(incoming_path, current_path)
+os.chmod(os.path.join(os.path.dirname(incoming_path), "index.html"), 0o644)
+os.replace(os.path.join(os.path.dirname(incoming_path), "index.html"), os.path.join(os.path.dirname(current_path), "index.html"))
 PY
 rmdir "$stage" 2>/dev/null || true
 REMOTE

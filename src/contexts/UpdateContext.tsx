@@ -43,8 +43,6 @@ interface UpdateContextValue {
   autoUpdateDownloading: boolean;
   /** 重新向后端要一次自动更新状态（开关改动后调用） */
   refreshAutoUpdate: () => Promise<void>;
-  /** 立刻在后台检查并下载（开关打开时调用）；已在下载就不重复发起 */
-  startAutoDownload: () => Promise<void>;
 }
 
 const UpdateContext = createContext<UpdateContextValue | undefined>(undefined);
@@ -58,19 +56,18 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [isDismissed, setIsDismissed] = useState(false);
 
-  // 从 localStorage 读取已关闭的版本
-  useEffect(() => {
-    const current = updateInfo?.availableVersion;
-    if (!current) return;
-
-    setIsDismissed(localStorage.getItem(DISMISSED_VERSION_KEY) === current);
-  }, [updateInfo?.availableVersion]);
-
   const [readyUpdate, setReadyUpdate] = useState<ReadyUpdate | null>(null);
   const [autoUpdateSupported, setAutoUpdateSupported] = useState(false);
   const [routingInUse, setRoutingInUse] = useState(false);
   const [backendDownloading, setBackendDownloading] = useState(false);
-  const [downloadRequested, setDownloadRequested] = useState(false);
+
+  // 从 localStorage 读取已关闭的版本
+  useEffect(() => {
+    const current = updateInfo?.availableVersion ?? readyUpdate?.version;
+    if (!current) return;
+
+    setIsDismissed(localStorage.getItem(DISMISSED_VERSION_KEY) === current);
+  }, [updateInfo?.availableVersion, readyUpdate?.version]);
 
   const refreshAutoUpdate = useCallback(async () => {
     try {
@@ -95,23 +92,6 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
       console.error("读取自动更新状态失败:", err);
     }
   }, []);
-
-  const downloadInFlightRef = useRef(false);
-  const startAutoDownload = useCallback(async () => {
-    if (downloadInFlightRef.current) return;
-    downloadInFlightRef.current = true;
-    setDownloadRequested(true);
-    try {
-      await settingsApi.downloadAppUpdate();
-    } catch (err) {
-      console.error("后台下载更新失败:", err);
-    } finally {
-      downloadInFlightRef.current = false;
-      setDownloadRequested(false);
-      // 后台循环可能正好也在下（这次调用会立即返回），以后端的下载状态为准
-      await refreshAutoUpdate();
-    }
-  }, [refreshAutoUpdate]);
 
   // 后台下载在后端进行：挂载时取一次（轻量模式下主窗口会重建），之后听下载完成的事件
   useEffect(() => {
@@ -151,14 +131,17 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     })
       .then((fn) => {
         if (disposed) fn();
-        else unlisten = fn;
+        else {
+          unlisten = fn;
+          void refreshAutoUpdate();
+        }
       })
       .catch((err) => console.error("监听更新通知失败", err));
     return () => {
       disposed = true;
       unlisten?.();
     };
-  }, []);
+  }, [refreshAutoUpdate]);
 
   const isCheckingRef = useRef(false);
 
@@ -249,9 +232,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     readyUpdate,
     autoUpdateSupported,
     routingInUse,
-    autoUpdateDownloading: downloadRequested || backendDownloading,
+    autoUpdateDownloading: backendDownloading,
     refreshAutoUpdate,
-    startAutoDownload,
   };
 
   return (

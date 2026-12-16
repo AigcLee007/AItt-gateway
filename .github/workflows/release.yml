@@ -89,5 +89,5 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PRIVATE_KEY: ${{ secrets.DEPLOY_PRIVATE_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          DEPLOY_ROOT: ${{ vars.DEPLOY_ROOT }}
+          DEPLOY_ROOT: ${{ vars.DEPLOY_ROOT || '/www/aittcoway' }}
         run: bash scripts/deploy-release.sh

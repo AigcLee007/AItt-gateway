@@ -21,6 +21,7 @@ const hash = createHash("sha256")
   .update(readFileSync(join(source, name)))
   .digest("hex");
 mkdirSync(output, { recursive: true });
+copyFileSync("scripts/download-site/index.html", join(output, "index.html"));
 for (const file of [name, `${name}.sig`])
   copyFileSync(join(source, file), join(output, file));
 const manifest = {

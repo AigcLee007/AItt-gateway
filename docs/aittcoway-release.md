@@ -7,7 +7,7 @@
 1. 修改功能并同步 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 中本项目版本和 `src-tauri/tauri.conf.json` 的版本。
 2. 提交并推送 `main`。GitHub Actions 自动测试并构建 Windows x64 安装包，构建产物可在 Actions 下载。
 3. 准备正式发布时创建同版本标签，例如 `git tag v0.4.2`，再运行 `git push origin v0.4.2`。
-4. 标签构建通过后自动创建 GitHub Release，上传服务器并原子替换更新清单。下载页自动显示最新版。
+4. 标签构建通过后先上传服务器并原子替换更新清单，公网清单校验通过后，再用同一份构建产物发布 GitHub Release。下载页自动显示最新版。
 
 普通代码推送产生构建产物。版本标签触发面向用户的正式发布。
 

@@ -16,8 +16,6 @@ concurrency:
 jobs:
   build:
     runs-on: windows-2022
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,20 +58,6 @@ jobs:
           name: aittcoway-windows-release
           path: release/
           if-no-files-found: error
-      - name: Publish GitHub release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        shell: pwsh
-        run: |
-          gh release view $env:RELEASE_TAG *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $env:RELEASE_TAG --title "Aittcoway $env:RELEASE_TAG" --generate-notes
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          gh release upload $env:RELEASE_TAG release/* --clobber
-          exit $LASTEXITCODE
 
   deploy:
     if: github.ref_type == 'tag'
@@ -94,3 +78,25 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_ROOT: ${{ vars.DEPLOY_ROOT || '/www/aittcoway' }}
         run: bash scripts/deploy-release.sh
+
+  publish:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: aittcoway-windows-release
+          path: release
+      - name: Publish GitHub release
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null; then
+            gh release create "$RELEASE_TAG" --verify-tag --title "Aittcoway $RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" release/* --clobber

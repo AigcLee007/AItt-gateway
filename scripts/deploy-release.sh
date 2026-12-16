@@ -35,7 +35,10 @@ cd "$stage"
 sha256sum -c SHA256SUMS
 destination="$root/releases/$version"
 if [ -d "$destination" ]; then
-  cmp SHA256SUMS "$destination/SHA256SUMS"
+  if ! cmp -s SHA256SUMS "$destination/SHA256SUMS"; then
+    echo "::error::Version $version already exists with different checksums. Retry with the original artifact or bump the version." >&2
+    exit 1
+  fi
   cmp "Aittcoway_${version}_x64-setup.exe.sig" "$destination/Aittcoway_${version}_x64-setup.exe.sig"
   (cd "$destination" && sha256sum -c SHA256SUMS)
   rm "Aittcoway_${version}_x64-setup.exe" "Aittcoway_${version}_x64-setup.exe.sig" SHA256SUMS

@@ -1,0 +1,560 @@
+.aw-scroll {
+  --aw-bg: #f5f7f5;
+  --aw-panel: #fff;
+  --aw-text: #182e25;
+  --aw-muted: #596f63;
+  --aw-border: #dce5de;
+  --aw-soft: #edf3ef;
+  --aw-green: #216646;
+  --aw-button: #fff;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--aw-bg);
+  color: var(--aw-text);
+}
+.dark .aw-scroll {
+  --aw-bg: #121c17;
+  --aw-panel: #1b2921;
+  --aw-text: #e3eee7;
+  --aw-muted: #b1c4b7;
+  --aw-border: #384a3e;
+  --aw-soft: #27392e;
+  --aw-green: #a7dfb9;
+  --aw-button: #152b1d;
+}
+.aw-page {
+  max-width: 1180px;
+  margin: auto;
+  padding: 32px;
+  font:
+    14px/1.6 Inter,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
+}
+.aw-page h1,
+.aw-page h2,
+.aw-page h3,
+.aw-page h4,
+.aw-page p {
+  margin: 0;
+}
+.aw-page h1 {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  margin: 5px 0 7px;
+}
+.aw-page h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.aw-page h3 {
+  font-size: 16px;
+  font-weight: 650;
+}
+.aw-page h4 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.aw-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: center;
+  margin: 0 0 28px;
+}
+.aw-eyebrow {
+  color: var(--aw-green);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  font-size: 13px;
+}
+.aw-hero p,
+.aw-section-title p,
+.aw-hint,
+.aw-client-top span,
+.aw-card-content p,
+.aw-account-row p {
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+.aw-summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--aw-muted);
+}
+.aw-summary strong {
+  color: var(--aw-text);
+  font-size: 20px;
+  font-weight: 600;
+}
+.aw-status-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--aw-green);
+  border-radius: 50%;
+}
+.aw-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--aw-border);
+  margin-bottom: 26px;
+}
+.aw-tabs button {
+  padding: 10px 2px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--aw-muted);
+  font-weight: 550;
+}
+.aw-tabs button[aria-current="page"] {
+  color: var(--aw-green);
+  border-bottom-color: var(--aw-green);
+}
+.aw-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.aw-section-title p {
+  margin-top: 4px;
+}
+.aw-stack {
+  display: grid;
+  gap: 20px;
+}
+.aw-panel {
+  padding: 26px;
+  border: 1px solid var(--aw-border);
+  background: var(--aw-panel);
+  border-radius: 14px;
+}
+.aw-clients-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.aw-client-card {
+  min-width: 0;
+  background: var(--aw-panel);
+  border: 1px solid var(--aw-border);
+  border-radius: 14px;
+  padding: 23px;
+  display: flex;
+  flex-direction: column;
+}
+.aw-client-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.aw-client-icon {
+  width: 44px;
+  height: 44px;
+  background: var(--aw-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+.aw-client-top span {
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.aw-mode {
+  display: flex;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--aw-soft);
+  gap: 4px;
+  margin-bottom: 20px;
+}
+.aw-mode button {
+  min-height: 36px;
+  flex: 1;
+  color: var(--aw-muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.aw-mode button[aria-pressed="true"] {
+  color: var(--aw-text);
+  background: var(--aw-panel);
+  border-color: var(--aw-border);
+  box-shadow: 0 1px 2px #00000006;
+}
+.aw-card-content {
+  min-height: 107px;
+  margin-bottom: 16px;
+}
+.aw-card-content .aw-hint {
+  font-size: 12px;
+  margin-top: 8px;
+}
+.aw-label {
+  display: block;
+  font-size: 13px;
+  color: var(--aw-text);
+  margin-bottom: 7px;
+  font-weight: 550;
+}
+.aw-input,
+.aw-secret {
+  background: var(--aw-bg);
+  border: 1px solid var(--aw-border);
+  border-radius: 8px;
+  color: var(--aw-text);
+}
+.aw-input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  font:
+    13px/1.5 Consolas,
+    "Microsoft YaHei",
+    monospace;
+}
+.aw-key-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.aw-station-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+.aw-secret {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.aw-secret input {
+  background: none;
+  border: 0;
+  padding: 12px;
+  color: inherit;
+  min-width: 0;
+  flex: 1;
+  font:
+    14px Consolas,
+    monospace;
+  outline: none;
+}
+.aw-secret button {
+  background: none;
+  border: 0;
+  color: var(--aw-muted);
+  width: 44px;
+  display: grid;
+  place-items: center;
+}
+.aw-state-list {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--aw-border);
+  margin-top: auto;
+  color: var(--aw-muted);
+}
+.aw-state-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.aw-state-list > div > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.aw-state-list > div > :first-child {
+  flex-shrink: 0;
+}
+.aw-state-list strong {
+  color: var(--aw-text);
+  font-weight: 500;
+}
+.aw-primary,
+.aw-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 550;
+  border: 1px solid var(--aw-border);
+  white-space: nowrap;
+}
+.aw-primary {
+  background: var(--aw-green);
+  border-color: var(--aw-green);
+  color: var(--aw-button);
+}
+.aw-secondary {
+  color: var(--aw-text);
+  background: var(--aw-panel);
+}
+.aw-link,
+.aw-site-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: none;
+  color: var(--aw-green);
+  font-size: 13px;
+  text-decoration: none;
+  min-height: 36px;
+}
+.aw-site-link {
+  color: #448162;
+}
+.aw-client-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--aw-border);
+}
+.aw-client-bottom .aw-link {
+  padding-inline: 0;
+  white-space: nowrap;
+}
+.aw-page button {
+  cursor: pointer;
+}
+.aw-page button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.aw-page button:hover:enabled {
+  filter: brightness(0.95);
+}
+.aw-page :focus-visible,
+.aw-confirm :focus-visible {
+  outline: 2px solid var(--aw-green, #438661);
+  outline-offset: 3px;
+}
+.aw-setup {
+  margin-bottom: 18px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--aw-border);
+  padding: 14px 18px;
+  background: var(--aw-soft);
+  color: var(--aw-green);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.aw-banner {
+  padding: 13px 16px;
+  background: var(--aw-soft);
+  border: 1px solid var(--aw-border);
+  border-radius: 10px;
+  margin-bottom: 20px !important;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-size: 13px;
+}
+.aw-account-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--aw-border);
+}
+.aw-account-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.aw-account-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.aw-account-row strong {
+  font-weight: 550;
+}
+.aw-model-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.aw-model-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--aw-border);
+}
+.aw-model-list code {
+  overflow-wrap: anywhere;
+}
+.aw-empty {
+  padding: 45px 15px;
+  text-align: center;
+  color: var(--aw-muted);
+  background: var(--aw-bg);
+  border-radius: 9px;
+}
+.aw-error {
+  color: #b74434;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  margin: 8px 0 !important;
+}
+.dark .aw-error {
+  color: #ffa99b;
+}
+.aw-footer {
+  display: flex;
+  justify-content: space-between;
+  color: var(--aw-muted);
+  font-size: 12px;
+  border-top: 1px solid var(--aw-border);
+  padding-top: 18px;
+  margin-top: 28px;
+}
+.aw-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #0b1b1859;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(3px);
+}
+.aw-confirm {
+  background: #fff;
+  color: #182e25;
+  width: 480px;
+  max-width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 24px 80px #0003;
+  font:
+    14px/1.7 Inter,
+    "Segoe UI",
+    "Microsoft YaHei",
+    sans-serif;
+}
+.dark .aw-confirm {
+  background: #1b2921;
+  color: #e3eee7;
+}
+.aw-confirm h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+.aw-confirm dl {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 10px;
+  background: #edf3ef;
+  border-radius: 8px;
+  padding: 15px;
+  margin: 20px 0;
+}
+.dark .aw-confirm dl {
+  background: #27392e;
+}
+.aw-confirm dt {
+  color: #596f63;
+}
+.dark .aw-confirm dt {
+  color: #b1c4b7;
+}
+.aw-confirm dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.aw-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+@media (max-width: 1000px) {
+  .aw-page {
+    padding: 25px 20px;
+  }
+  .aw-client-card {
+    padding: 18px;
+  }
+  .aw-hero {
+    align-items: flex-start;
+  }
+  .aw-summary {
+    flex-wrap: wrap;
+    max-width: 145px;
+  }
+}
+@media (max-width: 720px) {
+  .aw-clients-grid {
+    grid-template-columns: 1fr;
+  }
+  .aw-page {
+    padding: 22px 16px;
+  }
+  .aw-panel {
+    padding: 20px;
+  }
+  .aw-hero h1 {
+    font-size: 26px;
+  }
+  .aw-summary {
+    display: none;
+  }
+  .aw-key-row {
+    flex-direction: column;
+  }
+  .aw-account-row {
+    flex-wrap: wrap;
+  }
+  .aw-tabs {
+    gap: 20px;
+  }
+  .aw-client-bottom {
+    flex-wrap: wrap;
+  }
+}
+.aittcoway-settings-body {
+  max-width: 1080px;
+  padding: 28px 32px 40px;
+  margin: auto;
+}
+.aittcoway-settings-body h2 {
+  font-size: 16px;
+}
+.aittcoway-accounts > div:has([data-slot]) {
+  border-radius: 14px;
+}
+@media (max-width: 900px) {
+  .aittcoway-settings-body {
+    padding: 22px 20px 30px;
+  }
+}

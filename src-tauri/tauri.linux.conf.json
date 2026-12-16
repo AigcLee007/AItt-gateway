@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "aittcoway",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "depends": [
+          "libssl3t64 | libssl3"
+        ],
+        "desktopTemplate": "desktop/aittcoway.desktop.hbs"
+      },
+      "rpm": {
+        "depends": [
+          "libssl.so.3(OPENSSL_3.0.0)(64bit)",
+          "libcrypto.so.3(OPENSSL_3.0.0)(64bit)"
+        ],
+        "desktopTemplate": "desktop/aittcoway.desktop.hbs"
+      }
+    }
+  }
+}
+

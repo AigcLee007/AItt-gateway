@@ -1,0 +1,78 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Aittcoway",
+  "version": "0.4.1",
+  "identifier": "com.aittcoway.gateway",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:3010",
+    "beforeDevCommand": "pnpm run dev:renderer",
+    "beforeBuildCommand": "pnpm run build:renderer"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "",
+        "titleBarStyle": "Overlay",
+        "trafficLightPosition": {
+          "x": 14,
+          "y": 16
+        },
+        "width": 1180,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 600,
+        "visible": false,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: https: http:; script-src 'self' 'sha256-ls27Lc1OytcVawXPVMplz6LyKz2i9KYAVBw3u79qyB4='; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https: http:",
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "publisher": "Aittcoway",
+    "homepage": "https://api.aittco.com",
+    "copyright": "Copyright (c) Aittcoway",
+    "category": "DeveloperTool",
+    "shortDescription": "Aittcoway AI Gateway",
+    "longDescription": "Aittcoway gateway for Claude Desktop, Codex, WorkBuddy, Claude Code and Gemini CLI.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "wix": {
+        "template": "wix/per-user-main.wxs"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["aittcoway"]
+      }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk1OTlCM0YxODk1QkJDMTMKUldRVHZGdUo4Yk9abFNhSW15cDZpalFsQVI2QVhQTUNGSmRFOFVnNkJ2L0NOUUtGWW5XSnlPNXYK",
+      "endpoints": ["https://apiapi.work/aittcoway/latest.json"]
+    }
+  }
+}

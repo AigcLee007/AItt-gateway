@@ -1,0 +1,71 @@
+name: Reconcile signed v0.4.1
+on:
+  push:
+    branches: [repair-v041]
+permissions:
+  contents: write
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify original server files and identify staged build
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          USERNAME: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_PRIVATE_KEY }}
+          HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/id" "$tmp/hosts"' EXIT
+          printf '%s\n' "$KEY" > "$tmp/id"
+          printf '%s\n' "$HOSTS" > "$tmp/hosts"
+          chmod 600 "$tmp/id"
+          ssh -i "$tmp/id" -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$tmp/hosts" -p "${PORT:-22}" "$USERNAME@$HOST" bash -s <<'REMOTE' >> "$GITHUB_STEP_SUMMARY"
+          set -eu
+          cd /www/aittcoway
+          sha256sum releases/0.4.1/*.exe latest.json
+          for file in .staging/0.4.1-49821260951-*/*.exe; do
+            if test -f "$file"; then
+              sha256sum "$file"
+              if ! cmp -s "$(dirname "$file")/SHA256SUMS" releases/0.4.1/SHA256SUMS; then
+                echo 'Staged checksums differ from published checksums.'
+              fi
+            fi
+          done
+          REMOTE
+      - name: Pin all five verified files
+        run: |
+          mkdir public
+          cd public
+          base=https://apiapi.work/aittcoway
+          exe=Aittcoway_0.4.1_x64-setup.exe
+          for path in latest.json index.html releases/0.4.1/{"$exe","$exe.sig",SHA256SUMS}; do
+            curl -fsS --retry 3 -O "$base/$path"
+          done
+          sha256sum -c - <<'SUMS'
+          1eb8c1ab8eeef60d844d638e0e527d3e8e2afd15f6fa6875c48088b2d80e94b6  Aittcoway_0.4.1_x64-setup.exe
+          a90d2d616975876e90b8cd3a4f3805b61edb6a8ac58778de8fef114d0c41f009  Aittcoway_0.4.1_x64-setup.exe.sig
+          5b1394696f4f8fecaf8c8776d1e1a5ca6fb14a7ee8d3799553139f13a2d29b43  index.html
+          51adfcb0a109cb1d97fc6b2142af10126c0b72f388815a06ff2f5ff428050665  latest.json
+          ea8af25eb1b560a789efadbd38217bb28c3c5b2527371035ea64a6d3dd5e7bae  SHA256SUMS
+          SUMS
+      - name: Back up existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v0.4.1 -R "$GITHUB_REPOSITORY" -D original
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-v041
+          path: original/
+          if-no-files-found: error
+      - name: Sync changed files and verify GitHub download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for path in public/*; do
+            cmp -s "$path" "original/${path##*/}" || gh release upload v0.4.1 -R "$GITHUB_REPOSITORY" "$path" --clobber
+          done
+          gh release download v0.4.1 -R "$GITHUB_REPOSITORY" -D verified
+          diff -qr public verified

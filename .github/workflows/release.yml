@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: aittcoway-release
-  cancel-in-progress: false
+  group: aittcoway-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   build:

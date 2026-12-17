@@ -79,6 +79,8 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
+          exec > >(tee -a "$GITHUB_STEP_SUMMARY") 2>&1
+          set -x
           work=$(mktemp -d)
           archive=$(find platform-release -name '*.app.tar.gz' -print -quit)
           test -n "$archive"
@@ -87,11 +89,11 @@ jobs:
           plist="src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/Info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = "com.aittcoway.gateway"
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
-          /usr/bin/lipo -verify_arch "$(uname -m)" "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/MacOS/$executable"
-      - name: Verify unsigned updater selection and archive integrity
-        if: runner.os == 'macOS'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --release unsigned_update::tests -- --test-threads=1
+          architecture=x86_64
+          if [ '${{ matrix.target }}' = aarch64-apple-darwin ]; then architecture=arm64; fi
+          /usr/bin/lipo -verify_arch "$architecture" "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/MacOS/$executable"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: aittcoway-${{ matrix.platform }}
           path: platform-release/

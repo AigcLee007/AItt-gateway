@@ -82,11 +82,15 @@ jobs:
           work=$(mktemp -d)
           archive=$(find platform-release -name '*.app.tar.gz' -print -quit)
           test -n "$archive"
-          /usr/bin/tar -tzf "$archive" | grep -Fx 'Aittcoway.app/'
+          /usr/bin/tar -tzf "$archive" > "$RUNNER_TEMP/app-entries.txt"
+          grep -Eq '^Aittcoway\.app/?$' "$RUNNER_TEMP/app-entries.txt"
           plist="src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/Info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = "com.aittcoway.gateway"
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
           /usr/bin/lipo -verify_arch "$(uname -m)" "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/MacOS/$executable"
+      - name: Verify unsigned updater selection and archive integrity
+        if: runner.os == 'macOS'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release unsigned_update::tests -- --test-threads=1
       - uses: actions/upload-artifact@v4
         with:
           name: aittcoway-${{ matrix.platform }}

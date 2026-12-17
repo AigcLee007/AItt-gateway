@@ -40,13 +40,12 @@ fn version_parts(value: &str) -> Result<[u64; 3], String> {
         .map_err(|_| "无效版本号")?;
     parts.try_into().map_err(|_| "无效版本号".into())
 }
+fn platform_key_for(os: &str, arch: &str) -> String {
+    let os = if os == "macos" { "darwin" } else { os };
+    format!("{os}-{arch}")
+}
 pub fn platform_key() -> String {
-    let os = if cfg!(target_os = "macos") {
-        "darwin"
-    } else {
-        std::env::consts::OS
-    };
-    format!("{os}-{}", std::env::consts::ARCH)
+    platform_key_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 fn http() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
@@ -262,6 +261,12 @@ pub async fn check_app_update(app: AppHandle) -> Result<Option<UpdateInfo>, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn maps_release_targets_to_manifest_platforms() {
+        assert_eq!(platform_key_for("windows", "x86_64"), "windows-x86_64");
+        assert_eq!(platform_key_for("macos", "aarch64"), "darwin-aarch64");
+        assert_eq!(platform_key_for("macos", "x86_64"), "darwin-x86_64");
+    }
     fn manifest() -> Manifest {
         serde_json::from_value(serde_json::json!({"version":"0.4.3","notes":null,"pub_date":null,"platforms":{
             "darwin-aarch64":{"url":"https://apiapi.work/aittcoway/releases/0.4.3/Aittcoway_aarch64.app.tar.gz","sha256":"a".repeat(64),"size":10}

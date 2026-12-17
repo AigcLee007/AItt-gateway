@@ -1,82 +1,161 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>下载 Aittcoway</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071410">
+<title>下载 Aittcoway · Windows 与 macOS</title>
 <style>
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6f8;color:#172333;font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif}
-main{width:min(100%,620px);padding:40px;background:white;border:1px solid #e1e6ec;border-radius:24px}
-h1{margin:0 0 16px;font-size:38px;letter-spacing:-1px}p{color:#5a6879;line-height:1.8}
-a{color:#3159cc}.download{display:block;margin:22px 0 12px;padding:16px;border-radius:12px;text-align:center;background:#3159cc;color:white;text-decoration:none;font-weight:600}
-select{width:100%;padding:12px;margin-top:8px;border:1px solid #d0d7e0;border-radius:8px;background:white;color:#172333;font:inherit}
-#version,footer,.help{font-size:13px}footer{margin-top:24px}.all{display:grid;gap:10px;padding-left:20px}
-@media(max-width:480px){main{padding:26px}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--mint:#83f2b9;--muted:#aec2bb;--line:#ffffff21}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse 64% 55% at 50% 26%,#13382e 0%,transparent 87%),#071310;color:#f4fbf8;font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}
+a:hover,summary:hover{color:var(--mint)}
+:focus-visible{outline:3px solid #ffcd73;outline-offset:5px}
+header,footer,.brand,nav,.links,.btn,.badge,summary{display:flex;align-items:center}
+header,footer,summary{justify-content:space-between}
+header,footer{width:min(1160px,90%);margin:auto}
+header{height:80px}
+.brand{font-size:21px;letter-spacing:-.7px;font-weight:650;gap:10px}
+.brand svg{width:38px;height:38px;border:1px solid #95ffbe33;border-radius:10px}
+nav,.links{gap:28px;color:#cedbd5;font-size:14px}
+nav a:last-child{padding:7px 16px;border:1px solid var(--line);border-radius:30px;background:#ffffff05}
+svg{vertical-align:middle}
+.wave{position:absolute;top:70px;left:0;width:100%;height:460px;pointer-events:none;z-index:-1}
+main{width:min(1040px,90%);margin:auto}
+.hero{text-align:center;padding:clamp(38px,7vh,90px) 0 48px}
+.badge{width:fit-content;gap:9px;padding:4px 13px;border:1px solid #89f7be40;border-radius:50px;background:#0d2b22;color:#a7f8cb;margin:auto;font-size:13px}
+.badge:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint)}
+h1{font-size:clamp(42px,5vw,72px);line-height:1.18;letter-spacing:-.045em;margin:20px 0 16px;font-weight:650}
+h1 span{background:linear-gradient(110deg,#e1fff1,#76edb3);background-clip:text;color:transparent}
+.hero p{margin:0;color:#c0d4cc;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+article{position:relative;background:radial-gradient(ellipse at left top,#ffffff08,transparent 72%),#11211ef5;border:1px solid #ffffff26;border-radius:22px;padding:32px;box-shadow:0 16px 40px #0002;transition:transform .2s,border-color .2s}
+article:hover{transform:translateY(-4px);border-color:#ffffff50}
+article.recommended{border-color:#79edafaa;background:linear-gradient(135deg,#1a4234,#10281ff7 75%);box-shadow:0 10px 50px #28fba00e,inset 0 1px 0 #acffcf24}
+.recommended:after{position:absolute;top:25px;right:24px;content:"推荐给你";font-size:12px;color:var(--mint);padding:4px 11px;background:#76f8b414;border-radius:20px}
+.os{width:48px;height:48px;fill:currentColor}
+h2{font-size:26px;line-height:1.25;letter-spacing:-.7px;margin:24px 0 7px;font-weight:600}
+article p{margin:0;color:var(--muted);font-size:15px}
+.btn{margin-top:30px;border:1px solid #ffffff24;background:#ffffff09;height:48px;border-radius:12px;justify-content:center;gap:10px;font-weight:600}
+.btn:hover{background:#ffffff16;color:white}
+.recommended .btn{background:var(--mint);color:#09281d}
+.recommended .btn:hover{background:#aaffd1}
+.btn:not([href]){opacity:.55}
+#notice{text-align:center;color:#ffda98}
+.help{margin:32px 0 52px}
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:18px 2px;color:#d9e6e0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:22px Arial;color:#a9bbb4}
+[open] summary:after{content:"−"}
+details p{color:var(--muted);margin:0 0 18px;line-height:1.9}
+footer{padding:0 0 32px;color:#90a7a0;font-size:13px}
+.links{font-size:13px;color:inherit}
+@media(max-width:920px){article{padding:24px}.grid{gap:14px}h2{font-size:23px}}
+@media(max-width:740px){
+header{height:68px}.brand{font-size:18px;gap:6px}.brand svg{width:32px;height:32px}
+nav{gap:14px;font-size:13px}nav a:last-child{padding:5px 10px}
+.hero{padding:34px 0 30px}.hero p{font-size:15px;text-wrap:balance}
+h1{font-size:clamp(32px,9vw,48px)}.wave{height:300px}
+.grid{grid-template-columns:1fr}.os{width:36px;height:36px}
+article{padding:20px 22px;display:grid;grid-template-columns:48px 1fr;align-items:center;border-radius:18px}
+.os{grid-row:1/3}h2{margin:0 0 3px;font-size:21px}article p{font-size:14px}
+.btn{grid-column:1/-1;margin-top:17px;height:44px}
+.recommended:after{top:18px;right:14px;font-size:11px}
+.help{margin:18px 0 32px}footer{flex-direction:column-reverse;gap:15px}
+}
+@media(max-width:390px){nav a:first-child{display:none}.recommended:after{padding:3px 6px;right:9px}article{padding:18px 14px}h2{font-size:19px}}
+@media(prefers-reduced-motion:reduce){article{transition:none}article:hover{transform:none}}
 </style>
 </head>
-<body><main>
-<h1>Aittcoway</h1>
-<p>连接 AITTCO 中转站与官方账号，管理你的 AI 开发工具。</p>
-<p id="version" role="status">正在获取最新版本…</p>
-<label for="platform">选择你的电脑</label>
-<select id="platform" disabled><option value="">正在检测系统…</option></select>
-<a id="download" class="download" hidden></a>
-<p id="detected" class="help"></p>
-<p class="help">安装包未使用开发者证书签名或公证。Windows 可能提示未知发布者。macOS 首次打开可能需要在「系统设置 → 隐私与安全性」中允许打开。</p>
-<details><summary>所有平台下载</summary><ul id="all" class="all"></ul></details>
-<footer><a href="https://api.aittco.com">前往 AITTCO</a> · <a id="checksum" hidden>SHA-256 校验文件</a></footer>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<path id="apple" d="M17.05 12.54c.03 3.27 2.87 4.36 2.9 4.37-.03.08-.45 1.55-1.49 3.07-.9 1.31-1.83 2.61-3.3 2.64-1.44.03-1.91-.85-3.56-.85-1.65 0-2.17.82-3.53.88-1.42.05-2.5-1.42-3.4-2.72-1.85-2.67-3.27-7.55-1.37-10.85.94-1.64 2.63-2.67 4.46-2.7 1.4-.03 2.72.94 3.57.94.85 0 2.46-1.17 4.14-1  .7.03 2.68.28 3.95 2.14-.1.06-2.4 1.4-2.37 4.08ZM14.32 4.56c.75-.91 1.26-2.18 1.12-3.44-1.08.04-2.4.72-3.18 1.63-.7.81-1.31 2.1-1.15 3.34 1.21.09 2.45-.62 3.21-1.53Z"/>
+<path id="win" d="M2 2h9.4v9.4H2zm10.6 0H22v9.4h-9.4zM2 12.6h9.4V22H2zm10.6 0H22V22h-9.4z"/>
+<path id="arrow" d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+</defs></svg>
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#10251b"/>
+  <path d="M142 354 249 137c3-7 13-7 17 0l104 217c4 8-2 17-11 17h-53c-5 0-9-3-11-7l-40-83c-4-8-15-8-19 0l-39 83c-2 5-6 7-11 7h-53c-9 0-15-9-11-17Z" fill="#6ee7a2"/>
+  <path d="M204 300h105" fill="none" stroke="#10251b" stroke-linecap="round" stroke-width="24"/>
+  <circle cx="390" cy="143" r="25" fill="#f2b85d"/>
+  <circle cx="390" cy="143" r="8" fill="#10251b"/>
+</svg> Aittcoway</div>
+<nav><a href="#guide">安装指南</a><a href="https://api.aittco.com">前往 AITTCO ↗</a></nav></header>
+<svg class="wave" viewBox="0 0 1440 460" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="tide"><stop stop-color="#60fda5"/><stop offset=".38" stop-color="#68f7cc" stop-opacity="0"/><stop offset=".62" stop-color="#68f7cc" stop-opacity="0"/><stop offset="1" stop-color="#62eddc"/></linearGradient></defs><g fill="none" stroke="url(#tide)" stroke-width=".85"></g></svg>
+<main>
+<div class="hero">
+<div id="version" role="status" class="badge">正在获取版本…</div>
+<h1>下载 <span>Aittcoway</span></h1>
+<p>一键安装 Codex 和 Claude Desktop，随时切换 API 密钥与官方账号。</p>
+</div>
+<section class="grid" aria-label="下载安装包"></section>
+<p id="notice" role="status" hidden></p>
+<section class="help" id="guide" aria-label="安装指南">
+<details><summary>我的 Mac 应该下载哪个版本？</summary><p>打开屏幕左上角的苹果菜单，选择「关于本机」。如果「芯片」显示 Apple M 系列，请下载 Apple Silicon 版。如果「处理器」显示 Intel，请下载 Intel 版。</p></details>
+<details><summary>首次安装时出现安全提示怎么办？</summary><p>安装包未使用开发者证书签名或 Apple 公证。Windows 可能显示「未知发布者」。macOS 请先将应用拖入「应用程序」，首次打开受阻时可在「系统设置 → 隐私与安全性」查看提示。请先确认下载来源并核对 SHA-256，来源不明时请勿运行。</p></details>
+<details><summary>如何从旧版本升级？</summary><p>使用 v0.4.1 或更早版本的用户，请先手动下载并安装一次新版。自 v0.4.2 起，安装版会自动检查更新，确认后才会下载安装。</p></details>
+</section>
 </main>
+<footer><span>© Aittcoway</span><div class="links"><a id="checksum" hidden>SHA-256 校验文件</a><a href="https://github.com/AigcLee007/AItt-gateway/releases">版本记录 ↗</a></div></footer>
+<script>
+const waves = document.querySelector(".wave g");
+for(let i=0;i<48;i++){
+  const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+  path.setAttribute("d", "M-20 "+(105+i*5)+" C245 "+(40+i*9)+" 265 "+(450-i*5)+" 720 315 S1120 "+(10+i*9)+" 1460 "+(165+i*3));
+  path.setAttribute("opacity", .12+.36*Math.pow(Math.sin(i/15),2));
+  waves.append(path);
+}
+document.querySelector('a[href="#guide"]').onclick=()=>document.querySelectorAll("details")[1].open=true;
+</script>
 <script type="module">
-import { labels, detectPlatform, packageUrl } from "./platform.js";
-const status = document.getElementById("version");
-try {
-  const response = await fetch("./latest.json", {cache:"no-store"});
-  if (!response.ok) throw Error("不可用");
-  const release = await response.json();
-  const select = document.getElementById("platform");
-  select.replaceChildren(new Option("请选择系统与架构", ""));
-  for (const [key, label] of Object.entries(labels)) {
-    if (!release.platforms[key]) continue;
-    const url = packageUrl(release.platforms[key], release.version, location.origin);
-    select.add(new Option(label, key));
-    const link = document.createElement("a");
-    link.href = url.href; link.textContent = label;
-    const row = document.createElement("li"); row.append(link);
-    document.getElementById("all").append(row);
+const versions=[
+ ["windows-x86_64","Windows","Windows 10 / 11 · x64","EXE","win"],
+ ["darwin-aarch64","macOS","Apple Silicon · M 系列","DMG","apple"],
+ ["darwin-x86_64","macOS","Intel 处理器 · x64","DMG","apple"]
+];
+const grid=document.querySelector(".grid"), status=document.querySelector("#version"), notice=document.querySelector("#notice");
+for(const [key,title,chip,ext,icon] of versions){
+ grid.insertAdjacentHTML("beforeend",`<article id="${key}">
+ <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><use href="#${icon}"/></svg>
+ <h2>${title}</h2><p>${chip}</p>
+ <a class="btn" aria-label="下载 ${title} ${chip}"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><use href="#arrow"/></svg>下载 .${ext.toLowerCase()}</a></article>`);
+}
+try{
+ const {detectPlatform,packageUrl}=await import("./platform.js");
+ const response=await fetch("./latest.json",{cache:"no-store",signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error();
+ const release=await response.json();
+ if(!/^\d+\.\d+\.\d+$/.test(release.version))throw Error();
+ const links=versions.map(([key,,,ext])=>{
+   const url=packageUrl(release.platforms[key],release.version,location.origin);
+   if(!url.pathname.endsWith("."+ext.toLowerCase()))throw Error();
+   return url;
+ });
+ links.forEach((url,i)=>document.getElementById(versions[i][0]).querySelector("a").href=url.href);
+ const checksum=document.querySelector("#checksum");
+ checksum.href=new URL("SHA256SUMS",links[0]).href;checksum.hidden=false;
+ status.textContent="最新版本  v"+release.version;
+ const {platform,userAgent,maxTouchPoints}=navigator;
+ const browser={platform,userAgent,maxTouchPoints};
+ let renderer="";
+ try{
+  browser.userAgentData=await navigator.userAgentData?.getHighEntropyValues(["architecture","platform"]);
+  if(/Mac/i.test(platform)){
+   const gl=document.createElement("canvas").getContext("webgl");
+   const info=gl?.getExtension("WEBGL_debug_renderer_info");
+   if(info)renderer=gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
   }
-  const browser = {...navigator, platform:navigator.platform, userAgent:navigator.userAgent, maxTouchPoints:navigator.maxTouchPoints};
-  try {
-    browser.userAgentData = await navigator.userAgentData?.getHighEntropyValues(["architecture","platform"]);
-  } catch {}
-  let renderer = "";
-  try {
-    const gl = document.createElement("canvas").getContext("webgl");
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
-    if (info) renderer = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
-  } catch {}
-  const detected = detectPlatform(browser, renderer);
-  if (release.platforms[detected]) select.value = detected;
-  document.getElementById("detected").textContent = detected === "mac-unknown"
-    ? "已识别 macOS。请在苹果菜单「关于本机」确认芯片，然后选择 Apple Silicon 或 Intel。"
-    : detected && labels[detected] ? "已根据你的电脑推荐安装包，也可手动切换。" : "请选择要下载的系统和架构。";
-  select.disabled = false;
-  const render = () => {
-    const entry = release.platforms[select.value];
-    const download = document.getElementById("download");
-    download.hidden = !entry;
-    if (entry) {
-      const url = packageUrl(entry, release.version, location.origin);
-      download.href = url.href;
-      download.textContent = "下载 " + labels[select.value];
-      const checksum = document.getElementById("checksum");
-      checksum.href = new URL("SHA256SUMS", url).href; checksum.hidden = false;
-    }
-  };
-  select.addEventListener("change", render);
-  render();
-  status.textContent = "最新版本 v" + release.version;
-} catch {
-  status.textContent = "最新版本暂时无法获取，请稍后刷新。";
+ }catch{}
+ const detected=detectPlatform(browser,renderer);
+ document.getElementById(detected)?.classList.add("recommended");
+ if(detected==="mac-unknown")document.querySelector("details").open=true;
+}catch{
+ status.textContent="暂时无法获取版本";
+ notice.innerHTML='请刷新页面重试，或前往 <a href="https://github.com/AigcLee007/AItt-gateway/releases/latest"><u>GitHub 下载</u> ↗</a>';
+ notice.hidden=false;
 }
 </script>
 </body></html>

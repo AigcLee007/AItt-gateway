@@ -1,0 +1,32 @@
+name: Update download page
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: download-page
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test scripts/tests/release.test.mjs
+      - name: Replace only the download HTML and verify public content
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_PRIVATE_KEY }}
+          HOST_KEYS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          ROOT: ${{ vars.DEPLOY_ROOT || '/www/aittcoway' }}
+        run: |
+          set -euo pipefail
+          [[ "$ROOT" =~ ^/[a-zA-Z0-9_./-]+$ && "$ROOT" != *..* ]]
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$KEY" > "$dir/key"
+          chmod 600 "$dir/key"
+          printf '%s\n' "$HOST_KEYS" > "$dir/hosts"
+          base=https://apiapi.work/aittcoway/
+          curl -fsS --retry 3 "${base}platform.js" | cmp - scripts/download-site/platform.js
+          ssh -i "$dir/key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/hosts" -p "${PORT:-22}" "$USER_NAME@$HOST" "cd '$ROOT' && flock .publish.lock bash -ec 'tmp=\$(mktemp .index.XXXXXXXX); cat > \"\$tmp\"; chmod 644 \"\$tmp\"; mv \"\$tmp\" index.html'" < scripts/download-site/index.html
+          curl -fsS --retry 3 "$base" | cmp - scripts/download-site/index.html

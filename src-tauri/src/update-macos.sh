@@ -20,7 +20,7 @@ if [ "$mode" = prepare ]; then
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = com.aittcoway.gateway ]
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$AW_VERSION" ]
   executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
-  /usr/bin/lipo -verify_arch "$AW_ARCH" "$staged/Aittcoway.app/Contents/MacOS/$executable"
+  /usr/bin/lipo "$staged/Aittcoway.app/Contents/MacOS/$executable" -verify_arch "$AW_ARCH"
   printf '%s' "$staged" > "$record"
   trap - EXIT
 elif [ "$mode" = replace ]; then

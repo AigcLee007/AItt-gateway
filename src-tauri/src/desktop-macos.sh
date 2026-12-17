@@ -62,7 +62,7 @@ case "$AW_ACTION" in
     actual=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$source/Contents/Info.plist")
     [ "$actual" = "$bundle_id" ]
     executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$source/Contents/Info.plist")
-    /usr/bin/lipo -verify_arch "$AW_ARCH" "$source/Contents/MacOS/$executable"
+    /usr/bin/lipo "$source/Contents/MacOS/$executable" -verify_arch "$AW_ARCH"
     /usr/bin/codesign --verify --deep --strict "$source"
     if [ ! -d "$(dirname "$destination")" ]; then /bin/mkdir -p "$(dirname "$destination")"; fi
     if [ ! -w "$(dirname "$destination")" ]; then

@@ -91,7 +91,12 @@ jobs:
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
           architecture=x86_64
           if [ '${{ matrix.target }}' = aarch64-apple-darwin ]; then architecture=arm64; fi
-          /usr/bin/lipo -verify_arch "$architecture" "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/MacOS/$executable"
+          /usr/bin/lipo "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/MacOS/$executable" -verify_arch "$architecture"
+          /usr/bin/ditto "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app" "$work/Aittcoway.app"
+          export AW_VERSION=$(node -p "require('./package.json').version")
+          export AW_ARCH="$architecture"
+          bash src-tauri/src/update-macos.sh prepare "$PWD/$archive" "$work/Aittcoway.app" "$$" "$work/prepared"
+          test -d "$(cat "$work/prepared")/Aittcoway.app"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

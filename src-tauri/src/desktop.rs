@@ -196,3 +196,33 @@ pub async fn desktop_install(client: String, progress: Channel<Value>) -> Result
         .map_err(|_| "下载已取消")?;
     run(&client, "install", Some(&path)).await
 }
+
+#[tauri::command]
+pub fn check_codex_desktop_store() -> Result<(), String> {
+    use crate::codex_config::{
+        codex_config_auth_store_mode, read_codex_config_text, CodexAuthStoreMode,
+    };
+    let config = read_codex_config_text().map_err(|_| "读取 Codex 配置失败")?;
+    if !matches!(
+        codex_config_auth_store_mode(&config),
+        CodexAuthStoreMode::File
+    ) {
+        return Err(
+            "当前 Codex 登录由系统钥匙串或临时会话管理，无法确认账号。请在客户端切换。".into(),
+        );
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn codex_login_matches(account_id: String) -> Result<bool, String> {
+    check_codex_desktop_store()?;
+    let path = crate::codex_config::get_codex_auth_path();
+    if !path.exists() {
+        return Ok(false);
+    }
+    let auth: Value =
+        crate::config::read_json_file(&path).map_err(|_| "无法读取 Codex 登录状态")?;
+    crate::codex_config::codex_auth_matches_recorded_managed_oauth(&auth, &account_id)
+        .map_err(|_| "无法核对 Codex 登录身份".into())
+}

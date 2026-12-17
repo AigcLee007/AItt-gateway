@@ -1,3 +1,4 @@
+mod account_vault;
 mod desktop;
 mod desktop_macos;
 mod agy_config;
@@ -1641,6 +1642,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             unsigned_update::check_app_update,
             desktop::desktop_action,
+            desktop::codex_login_matches,
+            desktop::check_codex_desktop_store,
             desktop::desktop_install,
             desktop::desktop_cancel,
             commands::get_providers,

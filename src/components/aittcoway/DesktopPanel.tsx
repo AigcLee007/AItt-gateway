@@ -24,6 +24,7 @@ export async function protectSwitch(
   client: Desktop,
   providers: Record<string, Provider>,
   apply: () => Promise<void>,
+  editsRelay = true,
 ) {
   const old = await providersApi.getCurrent(client);
   const previous = providers["aittcoway-" + client];
@@ -38,7 +39,11 @@ export async function protectSwitch(
     try {
       const live = await action(client, "status");
       if (live.running) throw Error("running");
-      if (previous && !(await providersApi.update(previous, client)))
+      if (
+        editsRelay &&
+        previous &&
+        !(await providersApi.update(previous, client))
+      )
         throw Error("update");
       const target = old || client + "-official";
       if (!providers[target]) throw Error("missing");
@@ -46,6 +51,7 @@ export async function protectSwitch(
       if ((await providersApi.getCurrent(client)) !== target)
         throw Error("switch");
       if (
+        editsRelay &&
         !previous &&
         (await providersApi.getAll(client))["aittcoway-" + client]
       ) {
@@ -72,6 +78,7 @@ export function DesktopPanel({
   setInstalling,
   installing,
   diagnose,
+  embedded = false,
 }: {
   client: Desktop;
   busy: boolean;
@@ -81,6 +88,7 @@ export function DesktopPanel({
   request: (mode: "relay" | "official") => void;
   setInstalling: (value: boolean) => void;
   installing: boolean;
+  embedded?: boolean;
   diagnose: () => Promise<string>;
 }) {
   const [status, setStatus] = useState<Status>();
@@ -213,27 +221,29 @@ export function DesktopPanel({
         离线安装包 · 安装前校验应用身份
         {status?.version ? "，请先退出客户端。" : ""}
       </p>
-      <div className="aw-launch-grid">
-        {(["relay", "official"] as const).map((mode) => {
-          const relay = mode === "relay",
-            selected = relay ? active : official;
-          return (
-            <button
-              key={mode}
-              data-current={selected}
-              disabled={disabled || !status?.version || (relay && !ready)}
-              onClick={() => request(mode)}
-            >
-              <strong>{relay ? "API Key" : "官方账号"}</strong>
-              <span>
-                <Play size={13} />
-                {selected ? "当前 · 启动" : "切换并启动"}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {!ready && (
+      {!embedded && (
+        <div className="aw-launch-grid">
+          {(["relay", "official"] as const).map((mode) => {
+            const relay = mode === "relay",
+              selected = relay ? active : official;
+            return (
+              <button
+                key={mode}
+                data-current={selected}
+                disabled={disabled || !status?.version || (relay && !ready)}
+                onClick={() => request(mode)}
+              >
+                <strong>{relay ? "API Key" : "官方账号"}</strong>
+                <span>
+                  <Play size={13} />
+                  {selected ? "当前 · 启动" : "切换并启动"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {!embedded && !ready && (
         <p className="aw-hint">使用 API Key 前，请先填写密钥并选择模型。</p>
       )}
       {message && (

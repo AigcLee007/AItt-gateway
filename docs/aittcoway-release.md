@@ -2,6 +2,19 @@
 
 源码仓库为 AigcLee007/AItt-gateway。下载页为 https://apiapi.work/aittcoway/ ，更新清单为 https://apiapi.work/aittcoway/latest.json 。
 
+## v0.4.3 官方账号切换
+
+Windows 和 macOS 都从「连接工作台 → 客户端」进入。请先保存正在进行的工作，切换配置时客户端可能重启。
+
+- Codex 进入「官方账号」，到授权中心分别登录 A 和 B。回到工作台，选择目标账号的「切换并启动」。如需区分用途，可以添加备注或置顶。额度按账号单独查询。失效的授权需在授权中心重新登录，也可以在那里移除账号。
+- Codex 自动切换要求客户端使用文件保存登录。系统钥匙串或临时登录模式下，请在客户端内切换。切换前检查目标授权，启动前核对本地登录配置，核对失败会尝试恢复原配置。最终以客户端显示的实际登录为准。
+- Claude Desktop 在「官方账号」下添加邮箱和可选工作区，选择「引导切换」。同一邮箱下选择目标工作区，换邮箱时先在 Claude 中退出再重新登录。确认客户端显示正确后，回到工作台点击「我已核对并切换」。手动确认仅在本次使用中显示。移除本地记录不会注销官方账号。
+- 备注、排序和 Claude 邮箱保存在本机 WebView 存储。Aittcoway 不接管 Claude Desktop 的密码或会话。Codex 托管账号库首次读取旧版有效数据后自动加密，Windows 使用当前用户的 DPAPI，macOS 使用钥匙串保存加密密钥。此保护仅适用于托管账号库，客户端自己的登录文件仍由客户端管理。切换系统用户、换机或降级至 0.4.2 时可能需要重新授权。存储无法解锁时请恢复系统账户或钥匙串访问并重启应用，保留原文件。
+
+### 实机验收
+
+在 Windows x64、Apple Silicon 和 Intel Mac 上分别测试 Codex A → B → A、API Key → B、过期授权、拒绝退出和启动失败后的恢复。每次启动后核对客户端显示的账号。Claude Desktop 分别验收同邮箱换工作区、不同邮箱重新登录、取消确认、移除记录。不要用工作台的手动确认代替客户端登录验证。
+
 ## 构建与发布
 
 同步 package.json、src-tauri/Cargo.toml、src-tauri/Cargo.lock 和 tauri.conf.json 中的版本，推送 main 后自动构建 Windows x64、macOS Apple Silicon 和 macOS Intel。每个平台输出独立构建产物，三个平台都成功后汇总 complete-release。

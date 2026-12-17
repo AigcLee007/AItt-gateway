@@ -608,3 +608,38 @@
 .aw-client-bottom {
   flex-wrap: wrap;
 }
+
+.aw-accounts .aw-identity {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--aw-border);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--aw-panel);
+  overflow-wrap: anywhere;
+}
+.aw-identity small {
+  font-size: 13px;
+  color: var(--aw-muted);
+}
+.aw-identity .aw-actions,
+.aw-identity .aw-quota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.aw-identity .aw-primary {
+  margin-left: auto;
+}
+.aw-identity .aw-input {
+  min-width: 0;
+  width: 100%;
+}
+.aw-client-bottom {
+  flex-wrap: wrap;
+}
+.aw-confirm dd {
+  overflow-wrap: anywhere;
+}

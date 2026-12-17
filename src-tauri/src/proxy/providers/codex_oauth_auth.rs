@@ -393,6 +393,7 @@ pub struct CodexOAuthManager {
     target_login_generations: Arc<RwLock<HashMap<String, u64>>>,
     next_target_login_generation: AtomicU64,
     storage_path: PathBuf,
+    storage_load_failed: bool,
     /// 持久化串行锁：`save_to_disk` 与 `clear_auth` 的「快照+写盘/删文件」都在此锁内
     /// 完成。此前由外层 `RwLock<CodexOAuthManager>` 的写锁隐式串行化；去掉外层锁后
     /// 需要它防止并发保存/清除交错，导致已删账号被旧快照复活。
@@ -403,7 +404,7 @@ impl CodexOAuthManager {
     pub fn new(data_dir: PathBuf) -> Self {
         let storage_path = data_dir.join("codex_oauth_auth.json");
 
-        let manager = Self {
+        let mut manager = Self {
             accounts: Arc::new(RwLock::new(HashMap::new())),
             default_account_id: Arc::new(RwLock::new(None)),
             access_tokens: Arc::new(RwLock::new(HashMap::new())),
@@ -416,10 +417,12 @@ impl CodexOAuthManager {
             target_login_generations: Arc::new(RwLock::new(HashMap::new())),
             next_target_login_generation: AtomicU64::new(0),
             storage_path,
+            storage_load_failed: false,
             storage_lock: Arc::new(Mutex::new(())),
         };
 
         if let Err(e) = manager.load_from_disk_sync() {
+            manager.storage_load_failed = true;
             log::warn!("[CodexOAuth] 加载存储失败: {e}");
         }
 
@@ -1472,6 +1475,7 @@ impl CodexOAuthManager {
     }
 
     pub async fn clear_auth(&self) -> Result<(), CodexOAuthError> {
+        self.ensure_store_loaded()?;
         log::info!("[CodexOAuth] 清除所有认证");
 
         // Acquire lifecycle before storage. Refresh follows lifecycle(read) ->
@@ -1949,8 +1953,9 @@ impl CodexOAuthManager {
                 "Codex 账号存储缺失但内存中仍有账号，请重启应用后重试".to_string(),
             ));
         }
-        let raw: serde_json::Value = serde_json::from_str(&fs::read_to_string(&self.storage_path)?)
-            .map_err(|error| CodexOAuthError::ParseError(error.to_string()))?;
+        let raw: serde_json::Value =
+            serde_json::from_str(&crate::account_vault::read(&self.storage_path)?)
+                .map_err(|error| CodexOAuthError::ParseError(error.to_string()))?;
         if !raw
             .get("accounts")
             .is_some_and(serde_json::Value::is_object)
@@ -1988,61 +1993,50 @@ impl CodexOAuthManager {
             .storage_path
             .parent()
             .ok_or_else(|| CodexOAuthError::IoError("无效的存储路径".to_string()))?;
-        let file_name = self
-            .storage_path
-            .file_name()
-            .ok_or_else(|| CodexOAuthError::IoError("无效的存储文件名".to_string()))?
-            .to_string_lossy()
-            .to_string();
-        let ts = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        let tmp_path = parent.join(format!("{file_name}.tmp.{ts}"));
-
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-
-            let mut file = fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .mode(0o600)
-                .open(&tmp_path)?;
-            file.write_all(content.as_bytes())?;
-            file.flush()?;
-
-            fs::rename(&tmp_path, &self.storage_path)?;
-            fs::set_permissions(&self.storage_path, fs::Permissions::from_mode(0o600))?;
-        }
-
-        #[cfg(windows)]
-        {
-            let mut file = fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(&tmp_path)?;
-            file.write_all(content.as_bytes())?;
-            file.flush()?;
-
-            if self.storage_path.exists() {
-                let _ = fs::remove_file(&self.storage_path);
-            }
-            fs::rename(&tmp_path, &self.storage_path)?;
-        }
-
+        let encrypted = crate::account_vault::seal(content)?;
+        let mut file = tempfile::NamedTempFile::new_in(parent)?;
+        file.write_all(&encrypted)?;
+        file.as_file().sync_all()?;
+        file.persist(&self.storage_path).map_err(|e| e.error)?;
         Ok(())
     }
 
+    fn parse_store(content: &str) -> Result<CodexOAuthStore, CodexOAuthError> {
+        let raw: serde_json::Value = serde_json::from_str(content)
+            .map_err(|_| CodexOAuthError::ParseError("账号存储无法解析".into()))?;
+        if !raw
+            .get("accounts")
+            .is_some_and(serde_json::Value::is_object)
+        {
+            return Err(CodexOAuthError::ParseError("账号列表缺失".into()));
+        }
+        let store: CodexOAuthStore = serde_json::from_value(raw)
+            .map_err(|_| CodexOAuthError::ParseError("账号存储无法解析".into()))?;
+        if !matches!(store.version, 1 | 2)
+            || store
+                .accounts
+                .iter()
+                .any(|(id, row)| id.is_empty() || *id != row.account_id)
+        {
+            return Err(CodexOAuthError::ParseError(
+                "账号存储版本或身份不匹配".into(),
+            ));
+        }
+        Ok(store)
+    }
+
     fn load_from_disk_sync(&self) -> Result<(), CodexOAuthError> {
-        if !self.storage_path.exists() {
+        if !self.storage_path.try_exists()? {
             return Ok(());
         }
 
-        let content = std::fs::read_to_string(&self.storage_path)?;
-        let store: CodexOAuthStore = serde_json::from_str(&content)
-            .map_err(|e| CodexOAuthError::ParseError(e.to_string()))?;
-
+        let content = crate::account_vault::read(&self.storage_path)?;
+        let store = Self::parse_store(&content)?;
+        if cfg!(any(windows, target_os = "macos"))
+            && !fs::read(&self.storage_path)?.starts_with(crate::account_vault::PREFIX)
+        {
+            self.write_store_atomic(&content)?;
+        }
         if let Ok(mut accounts) = self.accounts.try_write() {
             *accounts = store.accounts;
             log::info!("[CodexOAuth] 从磁盘加载 {} 个账号", accounts.len());
@@ -2059,7 +2053,17 @@ impl CodexOAuthManager {
         Ok(())
     }
 
+    fn ensure_store_loaded(&self) -> Result<(), CodexOAuthError> {
+        if self.storage_load_failed {
+            return Err(CodexOAuthError::IoError(
+                "账号存储加载失败，请解锁本机账号存储后重启 Aittcoway".into(),
+            ));
+        }
+        Ok(())
+    }
+
     async fn save_to_disk(&self) -> Result<(), CodexOAuthError> {
+        self.ensure_store_loaded()?;
         // 串行化「快照 + 写盘」：在持久化锁内取快照，确保并发保存/清除不会用
         // 陈旧快照覆盖，避免已删账号被复活。
         let _persist = self.storage_lock.lock().await;
@@ -2075,6 +2079,11 @@ impl CodexOAuthManager {
         let content = serde_json::to_string_pretty(&store)
             .map_err(|e| CodexOAuthError::ParseError(e.to_string()))?;
 
+        // Never replace an unreadable store after a keychain or user change.
+        if self.storage_path.try_exists()? {
+            let previous = crate::account_vault::read(&self.storage_path)?;
+            Self::parse_store(&previous)?;
+        }
         self.write_store_atomic(&content)?;
 
         log::info!(
@@ -2088,7 +2097,7 @@ impl CodexOAuthManager {
 
 /// 按磁盘上的账号表给出 `(account_id -> 显示名, 默认账号 id)`（同 [`GitHubAccount::from`]）：托盘同步读状态用。
 pub fn labels_on_disk(data_dir: &std::path::Path) -> (HashMap<String, String>, Option<String>) {
-    let Ok(content) = fs::read_to_string(data_dir.join("codex_oauth_auth.json")) else {
+    let Ok(content) = crate::account_vault::read(&data_dir.join("codex_oauth_auth.json")) else {
         return (HashMap::new(), None);
     };
     let Ok(store) = serde_json::from_str::<CodexOAuthStore>(&content) else {
@@ -2218,6 +2227,28 @@ fn extract_account_metadata_from_tokens(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn account_vault_migrates_and_refuses_corrupt_store() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("codex_oauth_auth.json");
+        let original = r#"{"version":2,"accounts":{}}"#;
+        fs::write(&path, original).unwrap();
+        let manager = CodexOAuthManager::new(temp.path().to_owned());
+        assert!(fs::read(&path)
+            .unwrap()
+            .starts_with(crate::account_vault::PREFIX));
+        assert_eq!(crate::account_vault::read(&path).unwrap(), original);
+        fs::write(&path, b"AW-ACCOUNT-1\nbroken").unwrap();
+        assert!(manager.save_to_disk().await.is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"AW-ACCOUNT-1\nbroken");
+        let locked = CodexOAuthManager::new(temp.path().to_owned());
+        fs::write(&path, original).unwrap();
+        assert!(locked.save_to_disk().await.is_err());
+        assert!(locked.clear_auth().await.is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
 
     #[tokio::test]
     async fn missing_account_recovery_requires_valid_persisted_state() {

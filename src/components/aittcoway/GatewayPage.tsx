@@ -1,3 +1,11 @@
+import {
+  OfficialAccounts,
+  checkStore,
+  boundId,
+  validateTarget,
+  matchesLogin,
+  type Target,
+} from "./OfficialAccounts";
 import { DesktopPanel, isDesktop, protectSwitch } from "./DesktopPanel";
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
@@ -67,6 +75,7 @@ type ClientState = {
   current: string;
   model: string;
   officialAccount?: string;
+  managed?: boolean;
   installed?: boolean;
   version?: string;
   error?: string;
@@ -142,10 +151,13 @@ export function GatewayPage({
   const [testResults, setTestResults] = useState<
     Partial<Record<ClientId, number>>
   >({});
+  const [guide, setGuide] = useState<Target | null>(null);
+  const [confirmed, setConfirmed] = useState<Target | null>(null);
   const [pending, setPending] = useState<{
     app: ClientId;
     mode: "relay" | "official";
     launch?: boolean;
+    target?: Target;
   } | null>(null);
   const mounted = useRef(true);
   const locked = useRef(false);
@@ -177,7 +189,11 @@ export function GatewayPage({
                 try {
                   const status = await authGetStatus(auth);
                   officialAccount = status.accounts.find(
-                    (a) => a.id === status.default_account_id,
+                    (a) =>
+                      a.id ===
+                      (id === "codex"
+                        ? boundId(providers[current])
+                        : status.default_account_id),
                   )?.login;
                 } catch {
                   /* Client configuration remains available when account status fails. */
@@ -190,6 +206,7 @@ export function GatewayPage({
                   current,
                   model: savedModel(provider, id),
                   officialAccount,
+                  managed: id === "codex" && !!boundId(providers[current]),
                   checked: new Date().toLocaleString(),
                 },
               ] as const;
@@ -216,7 +233,8 @@ export function GatewayPage({
         Object.fromEntries(
           rows.map(([id, state]) => [
             id,
-            OFFICIAL_IDS[id] && state.current === OFFICIAL_IDS[id]
+            state.managed ||
+            (OFFICIAL_IDS[id] && state.current === OFFICIAL_IDS[id])
               ? "official"
               : "relay",
           ]),
@@ -415,7 +433,12 @@ export function GatewayPage({
     setBusy(true);
     const { app, mode } = pending;
     try {
+      if (app === "claude-desktop" && mode === "official")
+        await providersApi.ensureClaudeDesktopOfficialProvider();
       const providers = await providersApi.getAll(app);
+      const target = pending.target;
+      if (target) await validateTarget(app, target, providers);
+      if (target && app === "codex") await checkStore();
       let provider: Provider | undefined;
       let current = "";
       let warnings: string[] = [];
@@ -453,10 +476,12 @@ export function GatewayPage({
             : await providersApi.add(provider, app, false);
           if (!saved) throw new Error("配置保存失败");
         } else {
-          id = OFFICIAL_IDS[app] ?? "";
+          id = target?.providerId ?? OFFICIAL_IDS[app] ?? "";
           if (!providers[id])
             throw new Error("请先在客户端设置中创建官方连接。");
         }
+        if (target)
+          await validateTarget(app, target, await providersApi.getAll(app));
         const result = await providersApi.switch(id, app);
         warnings = result.warnings;
         current = await providersApi.getCurrent(app);
@@ -465,17 +490,39 @@ export function GatewayPage({
         }
         if (app !== "workbuddy" && current !== id)
           throw new Error("配置尚未启用，请检查客户端设置。");
+        if (target && app === "codex" && !(await matchesLogin(target.id)))
+          throw Error("无法核对 Codex 登录身份，已取消启动");
       };
       if (pending.launch && isDesktop(app)) {
-        await protectSwitch(app, providers, commit);
+        await protectSwitch(app, providers, commit, mode === "relay");
+        if (
+          target &&
+          app === "codex" &&
+          !(await matchesLogin(target.id).catch(() => false))
+        )
+          warnings.push(
+            "客户端已启动，但无法再次确认登录身份，请在 Codex 核实账号后再使用。",
+          );
         setModes((p) => ({ ...p, [app]: mode }));
       } else await commit();
       if (!mounted.current) return;
+      if (app === "claude-desktop") {
+        setConfirmed(null);
+        setGuide(target ?? null);
+      }
+      if (app === "codex")
+        void queryClient.invalidateQueries({ queryKey: ["aw-official"] });
       setStates((p) => ({
         ...p,
         [app]: {
           model: "",
           ...p[app],
+          ...(app === "codex"
+            ? {
+                managed: !!boundId(providers[current]),
+                officialAccount: target?.login,
+              }
+            : {}),
           ...(provider ? { provider } : {}),
           current,
           error: undefined,
@@ -485,11 +532,13 @@ export function GatewayPage({
       setNotice(
         warnings.length
           ? warnings.join("\n")
-          : pending.launch
-            ? "客户端已启动。请在客户端发送消息验证连接。"
-            : app === "workbuddy"
-              ? "模型已添加。请在 WorkBuddy 模型菜单中选择对应模型。"
-              : "配置已启用，请重启客户端。实际调用尚未验证。",
+          : target && app === "claude-desktop"
+            ? "Claude 已打开，请在客户端完成账号切换。"
+            : pending.launch
+              ? "客户端已启动。请在客户端发送消息验证连接。"
+              : app === "workbuddy"
+                ? "模型已添加。请在 WorkBuddy 模型菜单中选择对应模型。"
+                : "配置已启用，请重启客户端。实际调用尚未验证。",
       );
       setPending(null);
       await queryClient.invalidateQueries({ queryKey: ["providers"] });
@@ -645,8 +694,8 @@ export function GatewayPage({
                 <div>
                   <h2>客户端</h2>
                   <p>
-                    ① 输入密钥并获取模型　② 安装客户端　③ 选择模型，点击 ▶
-                    启动。
+                    安装客户端后，选择「官方账号」切换登录，或使用 API Key
+                    连接中转站。
                   </p>
                 </div>
                 <button className="aw-link" onClick={onRestore}>
@@ -671,8 +720,9 @@ export function GatewayPage({
                       : !!state?.provider &&
                         state.current === "aittcoway-" + client.id;
                   const official =
-                    !!OFFICIAL_IDS[client.id] &&
-                    state?.current === OFFICIAL_IDS[client.id];
+                    !!state?.managed ||
+                    (!!OFFICIAL_IDS[client.id] &&
+                      state?.current === OFFICIAL_IDS[client.id]);
                   return (
                     <article
                       className="aw-client-card"
@@ -699,6 +749,7 @@ export function GatewayPage({
                       </div>
                       {isDesktop(client.id) && (
                         <DesktopPanel
+                          embedded
                           client={client.id}
                           busy={busy || loading}
                           installing={installing}
@@ -713,7 +764,13 @@ export function GatewayPage({
                             const current = await providersApi.getCurrent(
                               client.id,
                             );
-                            if (current === OFFICIAL_IDS[client.id])
+                            if (
+                              current === OFFICIAL_IDS[client.id] ||
+                              (client.id === "codex" &&
+                                boundId(
+                                  (await providersApi.getAll("codex"))[current],
+                                ))
+                            )
                               return "已选择官方连接，请在客户端确认登录。";
                             if (current !== "aittcoway-" + client.id)
                               return "尚未启用中转站，请先应用配置。";
@@ -796,6 +853,32 @@ export function GatewayPage({
                                 : "选择与此客户端兼容的模型。"}
                           </p>
                         </div>
+                      ) : isDesktop(client.id) ? (
+                        <>
+                          <OfficialAccounts
+                            client={client.id}
+                            busy={busy || loading || installing || !native}
+                            current={state?.current ?? ""}
+                            onProfilesChanged={() => setConfirmed(null)}
+                            manage={() => onManageOfficial("codex_oauth")}
+                            choose={(target) =>
+                              setPending({
+                                app: client.id,
+                                mode: "official",
+                                target,
+                                launch: true,
+                              })
+                            }
+                          />
+                          {client.id === "claude-desktop" &&
+                            confirmed &&
+                            official && (
+                              <p className="aw-hint">
+                                上次手动确认 · {confirmed.label}{" "}
+                                {confirmed.login}
+                              </p>
+                            )}
+                        </>
                       ) : (
                         <div className="aw-card-content">
                           <h4>{client.official} 账号</h4>
@@ -882,11 +965,28 @@ export function GatewayPage({
                             <Sparkles size={15} /> 测试调用
                           </button>
                         )}
+                        {isDesktop(client.id) && mode === "relay" && (
+                          <button
+                            className="aw-link"
+                            disabled={
+                              !native ||
+                              busy ||
+                              loading ||
+                              installing ||
+                              !apiKey.trim() ||
+                              !state?.model.trim()
+                            }
+                            onClick={() => setPending({ app: client.id, mode })}
+                          >
+                            应用配置
+                          </button>
+                        )}
                         <button
                           className="aw-primary"
                           disabled={
                             !native ||
                             busy ||
+                            installing ||
                             loading ||
                             (mode === "relay" &&
                               (!apiKey.trim() || !state?.model.trim()))
@@ -897,14 +997,25 @@ export function GatewayPage({
                               client.id === "workbuddy"
                             )
                               onManageOfficial("workbuddy_account");
-                            else setPending({ app: client.id, mode });
+                            else
+                              setPending({
+                                app: client.id,
+                                mode,
+                                launch: isDesktop(client.id),
+                              });
                           }}
                         >
-                          {mode === "official"
-                            ? client.id === "workbuddy"
-                              ? "管理账号"
-                              : "切换官方配置"
-                            : "应用配置"}
+                          {isDesktop(client.id)
+                            ? mode === "relay"
+                              ? "应用并启动"
+                              : client.id === "codex"
+                                ? "使用客户端自行登录"
+                                : "启动官方客户端"
+                            : mode === "official"
+                              ? client.id === "workbuddy"
+                                ? "管理账号"
+                                : "切换官方配置"
+                              : "应用配置"}
                         </button>
                       </div>
                     </article>
@@ -936,9 +1047,15 @@ export function GatewayPage({
                     <button
                       className="aw-secondary"
                       onClick={() =>
-                        client.auth
-                          ? onManageOfficial(client.auth)
-                          : onManage(client.id)
+                        client.id === "claude-desktop"
+                          ? (setModes((p) => ({
+                              ...p,
+                              "claude-desktop": "official",
+                            })),
+                            changeSection("clients"))
+                          : client.auth
+                            ? onManageOfficial(client.auth)
+                            : onManage(client.id)
                       }
                     >
                       管理账号
@@ -1035,6 +1152,14 @@ export function GatewayPage({
             <dl>
               <dt>接入方式</dt>
               <dd>{pending.mode === "relay" ? "AITTCO 中转站" : "官方账号"}</dd>
+              {pending.target && (
+                <>
+                  <dt>目标账号</dt>
+                  <dd>
+                    {pending.target.label} {pending.target.login}
+                  </dd>
+                </>
+              )}
               {pending.mode === "relay" && (
                 <>
                   <dt>服务地址</dt>
@@ -1045,9 +1170,11 @@ export function GatewayPage({
               )}
             </dl>
             <p className="aw-hint">
-              {pending.launch
-                ? "请先保存任务。将备份配置，尝试正常退出并重新启动客户端。若仍在托盘运行，请手动退出。官方账号可能需要重新登录。"
-                : "应用后请重启客户端。设置的数据页面提供数据库恢复和原始配置备份目录入口。"}
+              {pending.target && pending.app === "claude-desktop"
+                ? "请保存任务。将重启 Claude Desktop，需在客户端内选择工作区或退出并登录目标邮箱。"
+                : pending.launch
+                  ? "请先保存任务。将备份配置，尝试正常退出并重新启动客户端。若仍在托盘运行，请手动退出。官方账号可能需要重新登录。"
+                  : "应用后请重启客户端。设置的数据页面提供数据库恢复和原始配置备份目录入口。"}
             </p>
             <button
               className="aw-link"
@@ -1078,6 +1205,43 @@ export function GatewayPage({
                   : pending.launch
                     ? "确认切换并启动"
                     : "确认应用"}
+              </button>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+      <Dialog
+        open={!!guide}
+        onOpenChange={(open) => {
+          if (!open) setGuide(null);
+        }}
+      >
+        {guide && (
+          <DialogContent className="aw-confirm" aria-describedby={undefined}>
+            <DialogTitle>在 Claude Desktop 完成切换</DialogTitle>
+            <p>
+              目标账号 · {guide.label} {guide.login}
+            </p>
+            <p>
+              点击 Claude
+              左下角头像。同一邮箱可直接选择相应工作区。不同邮箱请退出当前账号，再用目标邮箱登录。登录后核对邮箱和工作区。
+            </p>
+            <p className="aw-hint">
+              Aittcoway 无法读取 Claude 当前会话。此确认只作本次使用记录。
+            </p>
+            <div className="aw-dialog-actions">
+              <button className="aw-secondary" onClick={() => setGuide(null)}>
+                暂不确认
+              </button>
+              <button
+                className="aw-primary"
+                onClick={() => {
+                  setConfirmed(guide);
+                  setGuide(null);
+                  setNotice("已记录手动确认，实际登录以 Claude 为准。");
+                }}
+              >
+                我已核对并切换
               </button>
             </div>
           </DialogContent>

@@ -1,6 +1,6 @@
 {
   "name": "aittcoway",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Aittcoway AI Gateway",
   "type": "module",
   "scripts": {

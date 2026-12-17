@@ -10,6 +10,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GatewayPage } from "@/components/aittcoway/GatewayPage";
 import { buildAittcowayProvider } from "@/lib/aittcoway";
 const api = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  ensureClaudeDesktopOfficialProvider: vi.fn(),
   getAll: vi.fn(),
   getCurrent: vi.fn(),
   add: vi.fn(),
@@ -26,7 +28,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   isTauri: () => true,
-  invoke: async () => ({ version: null, running: false }),
+  invoke: api.invoke,
 }));
 vi.mock("@/lib/api/providers", () => ({ providersApi: api }));
 vi.mock("@/lib/api/settings", () => ({ settingsApi: api }));
@@ -57,6 +59,10 @@ function mount() {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
+  api.invoke.mockImplementation(async (name: string) =>
+    name === "codex_login_matches" ? true : { version: "1", running: false },
+  );
   api.getAll.mockResolvedValue({
     legacy: { id: "other", name: "ThirdParty", settingsConfig: {} },
   });
@@ -73,6 +79,123 @@ beforeEach(() => {
   api.switch.mockResolvedValue({ warnings: [] });
 });
 describe("Aittcoway gateway", () => {
+  function setupAccounts() {
+    const accounts = ["A", "B"].map((id) => ({
+      id,
+      login: id + "@example.com",
+    }));
+    api.auth.mockResolvedValue({ default_account_id: "A", accounts });
+    const cards = Object.fromEntries(
+      accounts.map((a) => [
+        "card" + a.id,
+        {
+          id: "card" + a.id,
+          category: "official",
+          meta: {
+            authBinding: {
+              source: "managed_account",
+              authProvider: "codex_oauth",
+              accountId: a.id,
+            },
+          },
+        },
+      ]),
+    );
+    api.getAll.mockImplementation(async (app) =>
+      app === "codex" ? cards : {},
+    );
+    let current = "cardA";
+    api.getCurrent.mockImplementation(async (app) =>
+      app === "codex" ? current : "",
+    );
+    api.switch.mockImplementation(async (id) => {
+      current = id;
+      return { warnings: [] };
+    });
+    mount();
+    return accounts;
+  }
+  it("switches to the chosen binding instead of the default and checks identity before launch", async () => {
+    setupAccounts();
+    fireEvent.click(await screen.findByRole("button", { name: "切换并启动" }));
+    expect(screen.getByRole("dialog").textContent).toContain("B@example.com");
+    expect(api.switch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "确认切换并启动" }));
+    await waitFor(() =>
+      expect(api.invoke).toHaveBeenCalledWith("desktop_action", {
+        client: "codex",
+        action: "launch",
+      }),
+    );
+    expect(api.switch).toHaveBeenCalledWith("cardB", "codex");
+    expect(api.invoke).toHaveBeenCalledWith("codex_login_matches", {
+      accountId: "B",
+    });
+    expect(api.update).not.toHaveBeenCalled();
+  });
+  it("restores A if the configured login does not match B", async () => {
+    api.invoke.mockImplementation(async (key, p) =>
+      key === "codex_login_matches"
+        ? p.accountId === "A"
+        : { version: "1", running: false },
+    );
+    setupAccounts();
+    fireEvent.click(await screen.findByRole("button", { name: "切换并启动" }));
+    fireEvent.click(screen.getByRole("button", { name: "确认切换并启动" }));
+    await waitFor(() =>
+      expect(api.switch).toHaveBeenLastCalledWith("cardA", "codex"),
+    );
+    expect(api.invoke).not.toHaveBeenCalledWith("desktop_action", {
+      client: "codex",
+      action: "launch",
+    });
+  });
+  it("rejects removed accounts before backing up or closing the client", async () => {
+    const accounts = setupAccounts();
+    fireEvent.click(await screen.findByRole("button", { name: "切换并启动" }));
+    accounts.pop();
+    fireEvent.click(screen.getByRole("button", { name: "确认切换并启动" }));
+    await screen.findByText(/账号或授权已变化/);
+    expect(api.switch).not.toHaveBeenCalled();
+    expect(api.invoke).not.toHaveBeenCalledWith("create_db_backup");
+  });
+  it("keeps Claude Desktop profiles separate from CLI tokens and requires manual confirmation", async () => {
+    api.getAll.mockResolvedValue({
+      "claude-desktop-official": { id: "claude-desktop-official" },
+    });
+    api.getCurrent.mockImplementation(async (app) =>
+      app === "claude-desktop" ? "claude-desktop-official" : "",
+    );
+    mount();
+    const card = within((await screen.findAllByTestId("aw-client"))[1]);
+    for (const name of ["team", "personal"]) {
+      fireEvent.click(await card.findByText(/添加账号/));
+      fireEvent.change(card.getByLabelText("Claude 登录邮箱"), {
+        target: { value: name + "@example.com" },
+      });
+      fireEvent.click(card.getByText("保存账号"));
+    }
+    fireEvent.click(card.getAllByText("引导切换")[1]);
+    expect(screen.getByRole("dialog").textContent).toContain(
+      "personal@example.com",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "确认切换并启动" }));
+    await screen.findByText("在 Claude Desktop 完成切换");
+    expect(api.switch).toHaveBeenCalledWith(
+      "claude-desktop-official",
+      "claude-desktop",
+    );
+    expect(card.queryByText(/上次手动确认/)).toBeNull();
+    fireEvent.click(screen.getByText("我已核对并切换"));
+    expect(card.getByText(/上次手动确认/).textContent).toContain(
+      "personal@example.com",
+    );
+    fireEvent.click(card.getByText("移除"));
+    fireEvent.click(card.getByText("确认移除本机记录"));
+    expect(card.queryByText(/上次手动确认/)).toBeNull();
+    expect(card.queryByText("personal@example.com")).toBeNull();
+  });
+
   it("keeps the active model visible while editing a draft", async () => {
     api.getAll.mockImplementation(async (app: string) =>
       app === "codex"

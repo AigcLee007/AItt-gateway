@@ -190,10 +190,11 @@ describe("Aittcoway gateway", () => {
     expect(card.getByText(/上次手动确认/).textContent).toContain(
       "personal@example.com",
     );
-    fireEvent.click(card.getByText("移除"));
+    fireEvent.click(card.getAllByText("移除")[1]);
     fireEvent.click(card.getByText("确认移除本机记录"));
     expect(card.queryByText(/上次手动确认/)).toBeNull();
     expect(card.queryByText("personal@example.com")).toBeNull();
+    expect(card.getByText("team@example.com")).toBeTruthy();
   });
 
   it("keeps the active model visible while editing a draft", async () => {

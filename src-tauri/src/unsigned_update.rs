@@ -10,7 +10,9 @@ const MAX_DOWNLOAD: usize = 512 * 1024 * 1024;
 #[derive(Clone, Deserialize)]
 pub struct Package {
     pub url: String,
+    #[serde(default)]
     pub sha256: String,
+    #[serde(default)]
     pub size: u64,
 }
 #[derive(Deserialize)]
@@ -174,7 +176,7 @@ impl Update {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000);
             command
-                .args(["/UPDATE", "/R"])
+                .args(["/P", "/R", "/UPDATE"])
                 .spawn()
                 .map_err(|e| e.to_string())?;
             app.exit(0);

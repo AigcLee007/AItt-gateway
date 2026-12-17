@@ -31,15 +31,16 @@ elif [ "$mode" = replace ]; then
     /bin/sleep 1
   done
   if /bin/kill -0 "$parent_pid" 2>/dev/null; then exit 1; fi
-  /bin/mv "$destination" "$staged/previous.app"
-  if ! /bin/mv "$staged/Aittcoway.app" "$destination"; then
-    /bin/mv "$staged/previous.app" "$destination"
+  /usr/bin/ditto "$destination" "$staged/previous.app"
+  /bin/rm -rf "$destination"
+  if ! /usr/bin/ditto "$staged/Aittcoway.app" "$destination"; then
+    /usr/bin/ditto "$staged/previous.app" "$destination"
     /usr/bin/open "$destination"
     exit 1
   fi
   if ! /usr/bin/open "$destination"; then
-    /bin/mv "$destination" "$staged/failed.app"
-    /bin/mv "$staged/previous.app" "$destination"
+    /bin/rm -rf "$destination"
+    /usr/bin/ditto "$staged/previous.app" "$destination"
     /usr/bin/open "$destination"
     exit 1
   fi

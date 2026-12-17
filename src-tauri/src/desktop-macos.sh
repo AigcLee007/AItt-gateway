@@ -57,7 +57,7 @@ case "$AW_ACTION" in
     /bin/mkdir -p "$work/mount"
     /usr/bin/hdiutil attach "$AW_FILE" -mountpoint "$work/mount" -readonly -nobrowse -quiet
     mounted=true
-    source="$work/mount/$app_name.app"
+    source="$(/usr/bin/find "$work/mount" -maxdepth 1 -type d -name '*.app' -print -quit)"
     [ -d "$source" ]
     actual=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$source/Contents/Info.plist")
     [ "$actual" = "$bundle_id" ]
@@ -71,12 +71,17 @@ case "$AW_ACTION" in
       if running; then echo 'client-running' >&2; exit 1; fi
     fi
     staged=$(/usr/bin/mktemp -d "$(dirname "$destination")/.aittcoway-install.XXXXXX")
-    /usr/bin/ditto "$source" "$staged/$app_name.app"
+    incoming="$staged/$app_name.app"
+    /usr/bin/ditto "$source" "$incoming"
     if [ -d "$destination" ]; then
       backup="$staged/previous.app"
-      /bin/mv "$destination" "$backup"
+      /usr/bin/ditto "$destination" "$backup"
+      /bin/rm -rf "$destination"
     fi
-    /bin/mv "$staged/$app_name.app" "$destination"
+    if ! /usr/bin/ditto "$incoming" "$destination"; then
+      if [ -n "$backup" ] && [ -d "$backup" ]; then /usr/bin/ditto "$backup" "$destination"; fi
+      exit 1
+    fi
     result installed
     ;;
   *) exit 1 ;;

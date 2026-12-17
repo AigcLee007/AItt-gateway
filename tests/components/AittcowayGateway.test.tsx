@@ -79,6 +79,19 @@ beforeEach(() => {
   api.switch.mockResolvedValue({ warnings: [] });
 });
 describe("Aittcoway gateway", () => {
+  async function chooseAccountB() {
+    const login = await screen.findByText(
+      "B@example.com",
+      {},
+      { timeout: 5000 },
+    );
+    const row = within(login.parentElement!);
+    const button = row.getByRole("button", { name: "切换并启动" });
+    await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false), {
+      timeout: 5000,
+    });
+    fireEvent.click(button);
+  }
   function setupAccounts() {
     const accounts = ["A", "B"].map((id) => ({
       id,
@@ -117,7 +130,7 @@ describe("Aittcoway gateway", () => {
   }
   it("switches to the chosen binding instead of the default and checks identity before launch", async () => {
     setupAccounts();
-    fireEvent.click(await screen.findByRole("button", { name: "切换并启动" }));
+    await chooseAccountB();
     expect(screen.getByRole("dialog").textContent).toContain("B@example.com");
     expect(api.switch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "确认切换并启动" }));
@@ -140,7 +153,7 @@ describe("Aittcoway gateway", () => {
         : { version: "1", running: false },
     );
     setupAccounts();
-    fireEvent.click(await screen.findByRole("button", { name: "切换并启动" }));
+    await chooseAccountB();
     fireEvent.click(screen.getByRole("button", { name: "确认切换并启动" }));
     await waitFor(() =>
       expect(api.switch).toHaveBeenLastCalledWith("cardA", "codex"),
@@ -152,7 +165,7 @@ describe("Aittcoway gateway", () => {
   });
   it("rejects removed accounts before backing up or closing the client", async () => {
     const accounts = setupAccounts();
-    fireEvent.click(await screen.findByRole("button", { name: "切换并启动" }));
+    await chooseAccountB();
     accounts.pop();
     fireEvent.click(screen.getByRole("button", { name: "确认切换并启动" }));
     await screen.findByText(/账号或授权已变化/);

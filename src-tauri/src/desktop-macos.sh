@@ -16,7 +16,8 @@ result() {
     version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$destination/Contents/Info.plist")
     if running; then is_running=true; fi
   fi
-  /usr/bin/plutil -create xml1 -o "$AW_RESULT"
+  /bin/rm -f "$AW_RESULT"
+  /usr/bin/plutil -create xml1 "$AW_RESULT"
   /usr/bin/plutil -insert version -string "$version" "$AW_RESULT"
   /usr/bin/plutil -insert running -bool "$is_running" "$AW_RESULT"
   /usr/bin/plutil -insert message -string "${1:-}" "$AW_RESULT"

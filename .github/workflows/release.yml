@@ -80,12 +80,13 @@ jobs:
         shell: bash
         run: |
           work=$(mktemp -d)
-          cp -R "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app" "$work/Aittcoway.app"
           archive=$(find platform-release -name '*.app.tar.gz' -print -quit)
-          export AW_VERSION=$(node -p "require('./package.json').version")
-          export AW_ARCH=$(uname -m)
-          bash src-tauri/src/update-macos.sh prepare "$PWD/$archive" "$work/Aittcoway.app" "$$" "$work/prepared"
-          test -d "$(cat "$work/prepared")/Aittcoway.app"
+          test -n "$archive"
+          /usr/bin/tar -tzf "$archive" | grep -Fx 'Aittcoway.app/'
+          plist="src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = "com.aittcoway.gateway"
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
+          /usr/bin/lipo -verify_arch "$(uname -m)" "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app/Contents/MacOS/$executable"
       - uses: actions/upload-artifact@v4
         with:
           name: aittcoway-${{ matrix.platform }}

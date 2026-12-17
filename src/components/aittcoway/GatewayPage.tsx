@@ -1,3 +1,4 @@
+import { DesktopPanel, isDesktop, protectSwitch } from "./DesktopPanel";
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { useQueryClient } from "@tanstack/react-query";
@@ -40,16 +41,16 @@ import "./gateway.css";
 const CLIENTS = [
   { id: "codex", name: "Codex", official: "ChatGPT", auth: "codex_oauth" },
   {
-    id: "claude",
-    name: "Claude Code",
-    official: "Claude",
-    auth: "claude_official",
-  },
-  {
     id: "claude-desktop",
     name: "Claude Desktop",
     official: "Claude",
     auth: null,
+  },
+  {
+    id: "claude",
+    name: "Claude Code",
+    official: "Claude",
+    auth: "claude_official",
   },
   { id: "gemini", name: "Gemini CLI", official: "Google", auth: null },
   {
@@ -131,6 +132,7 @@ export function GatewayPage({
     Partial<Record<ClientId, "relay" | "official">>
   >({});
   const [loading, setLoading] = useState(native);
+  const [installing, setInstalling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [modelChecked, setModelChecked] = useState("");
@@ -143,6 +145,7 @@ export function GatewayPage({
   const [pending, setPending] = useState<{
     app: ClientId;
     mode: "relay" | "official";
+    launch?: boolean;
   } | null>(null);
   const mounted = useRef(true);
   const locked = useRef(false);
@@ -229,7 +232,7 @@ export function GatewayPage({
     }
     void load();
     void settingsApi
-      .getToolVersions(["codex", "claude", "gemini"])
+      .getToolVersions(["claude", "gemini"])
       .then((rows) => {
         if (cancelled) return;
         setStates((previous) => {
@@ -299,10 +302,25 @@ export function GatewayPage({
       const result = await fetchAittcowayModels(apiKey);
       if (!mounted.current || currentRevision !== revision.current) return;
       setModels(result);
+      if (result.length) {
+        setStates((prev) => {
+          const next = { ...prev };
+          for (const id of ["codex", "claude-desktop"] as const) {
+            const suggested = result.find((m) =>
+              id === "codex"
+                ? /^(gpt-|codex)/i.test(m.id)
+                : /^claude-/i.test(m.id),
+            );
+            if (suggested && !prev[id]?.model)
+              next[id] = { current: "", ...prev[id], model: suggested.id };
+          }
+          return next;
+        });
+      }
       setModelChecked(new Date().toLocaleString());
       setNotice(
         result.length
-          ? "模型列表已更新。可在客户端卡片中单独测试 API 调用。"
+          ? "模型列表已更新。下一步请前往「客户端」确认模型并启动。"
           : "模型列表为空，请检查密钥权限。",
       );
     } catch (error) {
@@ -398,50 +416,60 @@ export function GatewayPage({
     const { app, mode } = pending;
     try {
       const providers = await providersApi.getAll(app);
-      let id: string;
       let provider: Provider | undefined;
-      if (mode === "relay") {
-        provider = buildAittcowayProvider(
-          app,
-          apiKey,
-          states[app]?.model ?? "",
-        );
-        id = provider.id;
-        const existing = providers[id];
-        const saved = existing
-          ? await providersApi.update(
-              {
-                ...existing,
-                ...provider,
-                meta: { ...existing.meta, ...provider.meta },
-                settingsConfig: {
-                  ...existing.settingsConfig,
-                  ...provider.settingsConfig,
-                  ...(provider.settingsConfig.env
-                    ? {
-                        env: {
-                          ...existing.settingsConfig.env,
-                          ...provider.settingsConfig.env,
-                        },
-                      }
-                    : {}),
+      let current = "";
+      let warnings: string[] = [];
+      const commit = async () => {
+        let id: string;
+        if (mode === "relay") {
+          provider = buildAittcowayProvider(
+            app,
+            apiKey,
+            states[app]?.model ?? "",
+          );
+          id = provider.id;
+          const existing = providers[id];
+          const saved = existing
+            ? await providersApi.update(
+                {
+                  ...existing,
+                  ...provider,
+                  meta: { ...existing.meta, ...provider.meta },
+                  settingsConfig: {
+                    ...existing.settingsConfig,
+                    ...provider.settingsConfig,
+                    ...(provider.settingsConfig.env
+                      ? {
+                          env: {
+                            ...existing.settingsConfig.env,
+                            ...provider.settingsConfig.env,
+                          },
+                        }
+                      : {}),
+                  },
                 },
-              },
-              app,
-            )
-          : await providersApi.add(provider, app, false);
-        if (!saved) throw new Error("配置保存失败");
-      } else {
-        id = OFFICIAL_IDS[app] ?? "";
-        if (!providers[id]) throw new Error("请先在客户端设置中创建官方连接。");
-      }
-      const result = await providersApi.switch(id, app);
-      const current = await providersApi.getCurrent(app);
-      if (app === "workbuddy") {
-        provider = (await providersApi.getAll(app))[id] ?? provider;
-      }
-      if (app !== "workbuddy" && current !== id)
-        throw new Error("配置尚未启用，请检查客户端设置。");
+                app,
+              )
+            : await providersApi.add(provider, app, false);
+          if (!saved) throw new Error("配置保存失败");
+        } else {
+          id = OFFICIAL_IDS[app] ?? "";
+          if (!providers[id])
+            throw new Error("请先在客户端设置中创建官方连接。");
+        }
+        const result = await providersApi.switch(id, app);
+        warnings = result.warnings;
+        current = await providersApi.getCurrent(app);
+        if (app === "workbuddy") {
+          provider = (await providersApi.getAll(app))[id] ?? provider;
+        }
+        if (app !== "workbuddy" && current !== id)
+          throw new Error("配置尚未启用，请检查客户端设置。");
+      };
+      if (pending.launch && isDesktop(app)) {
+        await protectSwitch(app, providers, commit);
+        setModes((p) => ({ ...p, [app]: mode }));
+      } else await commit();
       if (!mounted.current) return;
       setStates((p) => ({
         ...p,
@@ -455,16 +483,21 @@ export function GatewayPage({
         },
       }));
       setNotice(
-        result.warnings.length
-          ? result.warnings.join("\n")
-          : app === "workbuddy"
-            ? "模型已添加。请在 WorkBuddy 模型菜单中选择对应模型。"
-            : "配置已启用，请重启客户端。实际调用尚未验证。",
+        warnings.length
+          ? warnings.join("\n")
+          : pending.launch
+            ? "客户端已启动。请在客户端发送消息验证连接。"
+            : app === "workbuddy"
+              ? "模型已添加。请在 WorkBuddy 模型菜单中选择对应模型。"
+              : "配置已启用，请重启客户端。实际调用尚未验证。",
       );
       setPending(null);
       await queryClient.invalidateQueries({ queryKey: ["providers"] });
     } catch (error) {
-      if (mounted.current) setNotice(safeError(error));
+      if (mounted.current) {
+        setPending(null);
+        setNotice(safeError(error));
+      }
     } finally {
       locked.current = false;
       if (mounted.current) setBusy(false);
@@ -589,6 +622,7 @@ export function GatewayPage({
             ).map(([id, label]) => (
               <button
                 key={id}
+                disabled={installing}
                 aria-current={section === id ? "page" : undefined}
                 onClick={() => changeSection(id)}
               >
@@ -610,13 +644,16 @@ export function GatewayPage({
               <div className="aw-section-title">
                 <div>
                   <h2>客户端</h2>
-                  <p>选择接入方式，确认配置后应用。</p>
+                  <p>
+                    ① 输入密钥并获取模型　② 安装客户端　③ 选择模型，点击 ▶
+                    启动。
+                  </p>
                 </div>
                 <button className="aw-link" onClick={onRestore}>
                   备份与恢复
                 </button>
               </div>
-              {!apiKey && (
+              {!apiKey && !installing && (
                 <button
                   className="aw-setup"
                   onClick={() => changeSection("accounts")}
@@ -648,16 +685,54 @@ export function GatewayPage({
                         </div>
                         <div>
                           <h3>{client.name}</h3>
-                          <span>
-                            {state?.installed === undefined
-                              ? "安装状态待确认"
-                              : state.installed
-                                ? "已检测到安装"
-                                : "未检测到安装"}
-                            {state?.version ? " · " + state.version : ""}
-                          </span>
+                          {!isDesktop(client.id) && (
+                            <span>
+                              {state?.installed === undefined
+                                ? "安装状态待确认"
+                                : state.installed
+                                  ? "已检测到安装"
+                                  : "未检测到安装"}
+                              {state?.version ? " · " + state.version : ""}
+                            </span>
+                          )}
                         </div>
                       </div>
+                      {isDesktop(client.id) && (
+                        <DesktopPanel
+                          client={client.id}
+                          busy={busy || loading}
+                          installing={installing}
+                          setInstalling={setInstalling}
+                          active={active}
+                          official={official}
+                          ready={!!apiKey.trim() && !!state?.model.trim()}
+                          request={(mode) =>
+                            setPending({ app: client.id, mode, launch: true })
+                          }
+                          diagnose={async () => {
+                            const current = await providersApi.getCurrent(
+                              client.id,
+                            );
+                            if (current === OFFICIAL_IDS[client.id])
+                              return "已选择官方连接，请在客户端确认登录。";
+                            if (current !== "aittcoway-" + client.id)
+                              return "尚未启用中转站，请先应用配置。";
+                            if (client.id === "claude-desktop") {
+                              const live =
+                                await providersApi.getClaudeDesktopStatus();
+                              if (
+                                !live.configured ||
+                                !live.proxyRunning ||
+                                live.missingRouteMappings ||
+                                live.staleRawModels ||
+                                !live.gatewayTokenConfigured
+                              )
+                                return "网关未就绪，请重新应用配置并保持 Aittcoway 运行。";
+                            }
+                            return "中转站配置已启用。可点击测试调用检查 API，最终请在客户端发送消息。";
+                          }}
+                        />
+                      )}
                       <div
                         className="aw-mode"
                         role="group"
@@ -895,7 +970,28 @@ export function GatewayPage({
                         <code>{model.id}</code>
                         <button
                           className="aw-link"
-                          onClick={() => changeSection("clients")}
+                          onClick={() => {
+                            const id = /^claude-/i.test(model.id)
+                              ? "claude-desktop"
+                              : /^(gpt-|codex)/i.test(model.id)
+                                ? "codex"
+                                : null;
+                            if (id) {
+                              setStates((p) => ({
+                                ...p,
+                                [id]: {
+                                  current: "",
+                                  ...p[id],
+                                  model: model.id,
+                                },
+                              }));
+                              setTestResults((p) => ({
+                                ...p,
+                                [id]: undefined,
+                              }));
+                            }
+                            changeSection("clients");
+                          }}
                         >
                           配置客户端
                         </button>
@@ -929,7 +1025,9 @@ export function GatewayPage({
       >
         {pending && (
           <DialogContent className="aw-confirm" aria-describedby={undefined}>
-            <DialogTitle>确认应用配置</DialogTitle>
+            <DialogTitle>
+              {pending.launch ? "切换并启动客户端" : "确认应用配置"}
+            </DialogTitle>
             <p>
               将修改 {CLIENTS.find((client) => client.id === pending.app)?.name}{" "}
               的连接配置。
@@ -947,7 +1045,9 @@ export function GatewayPage({
               )}
             </dl>
             <p className="aw-hint">
-              应用后请重启客户端。设置的数据页面提供数据库恢复和原始配置备份目录入口。
+              {pending.launch
+                ? "请先保存任务。将备份配置，尝试正常退出并重新启动客户端。若仍在托盘运行，请手动退出。官方账号可能需要重新登录。"
+                : "应用后请重启客户端。设置的数据页面提供数据库恢复和原始配置备份目录入口。"}
             </p>
             <button
               className="aw-link"
@@ -973,7 +1073,11 @@ export function GatewayPage({
                 disabled={busy}
                 onClick={() => void apply()}
               >
-                {busy ? "正在应用" : "确认应用"}
+                {busy
+                  ? "正在应用"
+                  : pending.launch
+                    ? "确认切换并启动"
+                    : "确认应用"}
               </button>
             </div>
           </DialogContent>

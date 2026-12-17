@@ -1,4 +1,4 @@
-name: Release Aittcoway Windows
+name: Release Aittcoway
 
 on:
   push:
@@ -15,61 +15,114 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x86_64
+            runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - platform: darwin-aarch64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          - platform: darwin-x86_64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+    runs-on: ${{ matrix.runner }}
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_PACKAGE_AITTCOWAY_OPT_LEVEL: "0"
+      CARGO_PROFILE_RELEASE_PACKAGE_AITTCOWAY_CODEGEN_UNITS: "256"
+      RUST_MIN_STACK: "33554432"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Enable pinned pnpm
-        run: corepack enable; corepack install
+        shell: bash
+        run: corepack enable && corepack install
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.95"
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          shared-key: unsigned-${{ matrix.target }}
+      - run: pnpm install --frozen-lockfile
       - name: Validate release version
         env:
           RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: node scripts/check-release.mjs
-      - name: Type check
-        run: pnpm typecheck
-      - name: Test gateway
-        run: pnpm exec vitest run tests/config/aittcoway.test.ts tests/config/aittcowayConnection.test.ts tests/components/AittcowayGateway.test.tsx tests/contexts/UpdateContext.autoUpdate.test.tsx tests/components/AutoUpdatePrompt.test.tsx
-      - name: Build signed updater artifacts
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          CARGO_BUILD_JOBS: "2"
-          CARGO_PROFILE_RELEASE_LTO: "false"
-          CARGO_PROFILE_RELEASE_PACKAGE_AITTCOWAY_OPT_LEVEL: "0"
-          CARGO_PROFILE_RELEASE_PACKAGE_AITTCOWAY_CODEGEN_UNITS: "256"
-          RUST_MIN_STACK: "33554432"
+      - run: pnpm typecheck
+      - name: Test gateway and release
+        run: pnpm exec vitest run tests/config/aittcoway.test.ts tests/config/aittcowayConnection.test.ts tests/components/AittcowayGateway.test.tsx tests/components/DesktopPanel.test.tsx tests/contexts/UpdateContext.autoUpdate.test.tsx tests/components/AutoUpdatePrompt.test.tsx --maxWorkers=2 --minWorkers=1
+      - run: node --test scripts/tests/release.test.mjs
+      - name: Check macOS installer scripts
+        if: runner.os == 'macOS'
         run: |
-          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'Missing TAURI_SIGNING_PRIVATE_KEY secret' }
-          pnpm tauri build --bundles nsis
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node scripts/make-update-manifest.mjs src-tauri/target/release/bundle/nsis release
+          bash -n src-tauri/src/desktop-macos.sh
+          bash -n src-tauri/src/update-macos.sh
+          export AW_ACTION=status AW_RESULT="$RUNNER_TEMP/desktop-status.plist"
+          AW_APP=codex bash src-tauri/src/desktop-macos.sh
+          AW_APP=claude-desktop bash src-tauri/src/desktop-macos.sh
+      - name: Build without developer certificates or updater signatures
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Stage platform artifacts
+        run: node scripts/stage-platform.mjs ${{ matrix.target }} platform-release
+      - name: Validate macOS update staging
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          work=$(mktemp -d)
+          cp -R "src-tauri/target/${{ matrix.target }}/release/bundle/macos/Aittcoway.app" "$work/Aittcoway.app"
+          archive=$(find platform-release -name '*.app.tar.gz' -print -quit)
+          export AW_VERSION=$(node -p "require('./package.json').version")
+          export AW_ARCH=$(uname -m)
+          bash src-tauri/src/update-macos.sh prepare "$PWD/$archive" "$work/Aittcoway.app" "$$" "$work/prepared"
+          test -d "$(cat "$work/prepared")/Aittcoway.app"
       - uses: actions/upload-artifact@v4
         with:
-          name: aittcoway-windows-release
+          name: aittcoway-${{ matrix.platform }}
+          path: platform-release/
+          if-no-files-found: error
+
+  assemble:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aittcoway-*
+          merge-multiple: true
+          path: combined
+      - run: node scripts/make-update-manifest.mjs combined release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complete-release
           path: release/
           if-no-files-found: error
 
   deploy:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: assemble
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: aittcoway-windows-release
+          name: complete-release
           path: release
-      - name: Upload release and atomically publish manifest
+      - name: Upload all platforms and atomically publish manifest
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
@@ -87,9 +140,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: aittcoway-windows-release
+          name: complete-release
           path: release
-      - name: Publish GitHub release
+      - name: Publish all platforms in one GitHub release
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}

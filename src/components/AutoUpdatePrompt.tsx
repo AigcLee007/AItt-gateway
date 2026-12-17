@@ -11,7 +11,7 @@ import { extractErrorMessage } from "@/utils/errorUtils";
 const ROUTING_REFRESH_MS = 5000;
 
 /**
- * 发现更新后征求用户同意，确认一次后下载、验签并安装。
+ * 发现更新后征求用户同意，确认一次后下载、校验完整性并安装。
  */
 export function AutoUpdatePrompt() {
   const { t } = useTranslation();

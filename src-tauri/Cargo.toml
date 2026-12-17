@@ -1,6 +1,6 @@
 [package]
 name = "aittcoway"
-version = "0.4.1"
+version = "0.4.2"
 description = "Aittcoway gateway for Claude Desktop, Codex, WorkBuddy, Claude Code and Gemini CLI"
 authors = ["Aittcoway"]
 license = "MIT"

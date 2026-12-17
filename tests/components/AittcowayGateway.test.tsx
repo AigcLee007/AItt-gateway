@@ -24,7 +24,10 @@ const api = vi.hoisted(() => ({
   testCall: vi.fn(),
   cancelCall: vi.fn(),
 }));
-vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true }));
+vi.mock("@tauri-apps/api/core", () => ({
+  isTauri: () => true,
+  invoke: async () => ({ version: null, running: false }),
+}));
 vi.mock("@/lib/api/providers", () => ({ providersApi: api }));
 vi.mock("@/lib/api/settings", () => ({ settingsApi: api }));
 vi.mock("@/lib/api/auth", () => ({ authGetStatus: api.auth }));

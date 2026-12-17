@@ -558,3 +558,53 @@
     padding: 22px 20px 30px;
   }
 }
+
+.aw-desktop {
+  margin: 12px 0 0;
+}
+.aw-package {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--aw-muted);
+}
+.aw-desktop progress {
+  width: 100%;
+  accent-color: var(--aw-green);
+}
+.aw-launch-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: 12px;
+}
+.aw-launch-grid button {
+  display: grid;
+  gap: 6px;
+  background: var(--aw-panel);
+  border: 1px solid var(--aw-border);
+  border-radius: 11px;
+  text-align: left;
+  padding: 12px;
+  color: var(--aw-text);
+}
+.aw-launch-grid button[data-current="true"] {
+  background: var(--aw-soft);
+  border-color: var(--aw-green);
+}
+.aw-launch-grid span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--aw-green);
+}
+.aw-launch-grid button:hover:enabled {
+  border-color: var(--aw-green);
+  box-shadow: 0 2px 9px #16533712;
+}
+.aw-client-bottom {
+  flex-wrap: wrap;
+}

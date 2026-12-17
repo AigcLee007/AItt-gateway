@@ -14,11 +14,9 @@ assert.equal(
 );
 if (process.env.RELEASE_TAG)
   assert.equal(process.env.RELEASE_TAG, `v${pkg.version}`);
-assert.equal(config.bundle.createUpdaterArtifacts, true);
-assert.deepEqual(config.plugins.updater.endpoints, [
-  "https://apiapi.work/aittcoway/latest.json",
-]);
-assert.ok(config.plugins.updater.pubkey);
-assert.ok(releaseWorkflow.includes("TAURI_SIGNING_PRIVATE_KEY"));
+assert.equal(config.bundle.createUpdaterArtifacts, false);
+assert.equal(config.plugins.updater, undefined);
+assert.ok(!releaseWorkflow.includes("TAURI_SIGNING_PRIVATE_KEY"));
+for(const target of ["x86_64-pc-windows-msvc","aarch64-apple-darwin","x86_64-apple-darwin"])assert.ok(releaseWorkflow.includes(target));
 assert.ok(releaseWorkflow.includes("scripts/deploy-release.sh"));
-console.log(`Release configuration verified for ${pkg.version}`);
+console.log("Unsigned multi-platform release configuration verified for " + pkg.version);

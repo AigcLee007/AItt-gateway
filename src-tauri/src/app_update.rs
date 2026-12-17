@@ -1,13 +1,13 @@
-//! 定时检查更新，用户确认后下载、验签并安装。
+//! 定时检查更新，用户确认后下载、校验完整性并安装。
 
 use crate::sync_utils::MutexExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use crate::unsigned_update::{Update, Updater};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
-use tauri_plugin_updater::{Update, Updater, UpdaterExt};
 
 /// 待安装的版本变了就发给前端：载荷是 `Option<ReadyUpdate>`，`null` 表示缓存作废了
 /// （版本被撤回），提示要收起。
@@ -63,12 +63,12 @@ pub fn is_portable() -> bool {
 /// Tauri updater 在 Linux 上只会替换 AppImage；deb / rpm 装的版本由系统包管理器管。
 #[cfg(target_os = "linux")]
 fn platform_supports_self_install() -> bool {
-    std::env::var_os("APPIMAGE").is_some()
+    false
 }
 
 #[cfg(not(target_os = "linux"))]
 fn platform_supports_self_install() -> bool {
-    true
+    cfg!(any(target_os = "windows", target_os = "macos"))
 }
 
 const UPDATE_FEED_CONFIGURED: bool = true;
@@ -150,9 +150,7 @@ pub fn begin_install() -> Option<InstallGuard> {
 }
 
 pub fn build_updater(app: &AppHandle) -> Result<Updater, String> {
-    app.updater_builder()
-        .build()
-        .map_err(|e| format!("初始化更新器失败: {e}"))
+    Ok(Updater::new(app))
 }
 
 struct DownloadingFlag;
@@ -189,7 +187,7 @@ pub async fn download_latest(app: &AppHandle) -> Result<Option<ReadyUpdate>, Str
     }
 
     log::info!("后台下载应用更新: {}", update.version);
-    // download() 内部会校验签名，拿到字节即说明包可信。
+    // download() 校验清单中的 SHA-256 和大小。
     let bytes = update
         .download(|_, _| {}, || {})
         .await

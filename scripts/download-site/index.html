@@ -4,46 +4,79 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>下载 Aittcoway</title>
 <style>
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px; background: #f4f6f8; color: #172333; font-family: Inter, "Microsoft YaHei", sans-serif; }
-main { width: min(100%, 560px); padding: 48px; background: white; border: 1px solid #e1e6ec; border-radius: 24px; }
-h1 { margin: 0 0 16px; font-size: 38px; letter-spacing: -1.5px; }
-p { color: #5a6879; line-height: 1.8; }
-a { color: #3159cc; }
-.download { display: block; margin: 32px 0 12px; padding: 16px 20px; border-radius: 12px; text-align: center; background: #3159cc; color: white; text-decoration: none; font-weight: 600; }
-#version { font-size: 14px; }
-footer { margin-top: 32px; font-size: 13px; }
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6f8;color:#172333;font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif}
+main{width:min(100%,620px);padding:40px;background:white;border:1px solid #e1e6ec;border-radius:24px}
+h1{margin:0 0 16px;font-size:38px;letter-spacing:-1px}p{color:#5a6879;line-height:1.8}
+a{color:#3159cc}.download{display:block;margin:22px 0 12px;padding:16px;border-radius:12px;text-align:center;background:#3159cc;color:white;text-decoration:none;font-weight:600}
+select{width:100%;padding:12px;margin-top:8px;border:1px solid #d0d7e0;border-radius:8px;background:white;color:#172333;font:inherit}
+#version,footer,.help{font-size:13px}footer{margin-top:24px}.all{display:grid;gap:10px;padding-left:20px}
+@media(max-width:480px){main{padding:26px}}
 </style>
 </head>
 <body><main>
 <h1>Aittcoway</h1>
-<p>连接 AITTCO 中转站与官方账号，在一个客户端中管理你的 AI 开发工具。</p>
-<p>适用于 Windows 10 / 11 · 64 位</p>
+<p>连接 AITTCO 中转站与官方账号，管理你的 AI 开发工具。</p>
 <p id="version" role="status">正在获取最新版本…</p>
-<a id="download" class="download" hidden>下载 Windows 客户端</a>
-<p>此安装包尚未使用 Windows 代码签名证书签名。安装时可能出现 Windows 发布者提示。</p>
-<footer><a href="https://api.aittco.com">前往 AITTCO</a> · <a id="checksum" hidden>校验文件</a></footer>
+<label for="platform">选择你的电脑</label>
+<select id="platform" disabled><option value="">正在检测系统…</option></select>
+<a id="download" class="download" hidden></a>
+<p id="detected" class="help"></p>
+<p class="help">安装包未使用开发者证书签名或公证。Windows 可能提示未知发布者。macOS 首次打开可能需要在「系统设置 → 隐私与安全性」中允许打开。</p>
+<details><summary>所有平台下载</summary><ul id="all" class="all"></ul></details>
+<footer><a href="https://api.aittco.com">前往 AITTCO</a> · <a id="checksum" hidden>SHA-256 校验文件</a></footer>
 </main>
-<script>
-(async () => {
-  const status = document.getElementById('version');
-  try {
-    const response = await fetch('./latest.json', {cache: 'no-store'});
-    if (!response.ok) throw new Error('unavailable');
-    const release = await response.json();
-    const url = new URL(release.platforms['windows-x86_64'].url);
-    if (url.origin !== location.origin || !url.pathname.startsWith('/aittcoway/releases/')) throw new Error('invalid URL');
-    status.textContent = '最新版本 v' + release.version;
-    const download = document.getElementById('download');
-    download.href = url.href;
-    download.hidden = false;
-    const checksum = document.getElementById('checksum');
-    checksum.href = new URL('SHA256SUMS', url).href;
-    checksum.hidden = false;
-  } catch {
-    status.textContent = '最新版本暂时无法获取，请稍后刷新。';
+<script type="module">
+import { labels, detectPlatform, packageUrl } from "./platform.js";
+const status = document.getElementById("version");
+try {
+  const response = await fetch("./latest.json", {cache:"no-store"});
+  if (!response.ok) throw Error("不可用");
+  const release = await response.json();
+  const select = document.getElementById("platform");
+  select.replaceChildren(new Option("请选择系统与架构", ""));
+  for (const [key, label] of Object.entries(labels)) {
+    if (!release.platforms[key]) continue;
+    const url = packageUrl(release.platforms[key], release.version, location.origin);
+    select.add(new Option(label, key));
+    const link = document.createElement("a");
+    link.href = url.href; link.textContent = label;
+    const row = document.createElement("li"); row.append(link);
+    document.getElementById("all").append(row);
   }
-})();
+  const browser = {...navigator, platform:navigator.platform, userAgent:navigator.userAgent, maxTouchPoints:navigator.maxTouchPoints};
+  try {
+    browser.userAgentData = await navigator.userAgentData?.getHighEntropyValues(["architecture","platform"]);
+  } catch {}
+  let renderer = "";
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    if (info) renderer = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+  } catch {}
+  const detected = detectPlatform(browser, renderer);
+  if (release.platforms[detected]) select.value = detected;
+  document.getElementById("detected").textContent = detected === "mac-unknown"
+    ? "已识别 macOS。请在苹果菜单「关于本机」确认芯片，然后选择 Apple Silicon 或 Intel。"
+    : detected && labels[detected] ? "已根据你的电脑推荐安装包，也可手动切换。" : "请选择要下载的系统和架构。";
+  select.disabled = false;
+  const render = () => {
+    const entry = release.platforms[select.value];
+    const download = document.getElementById("download");
+    download.hidden = !entry;
+    if (entry) {
+      const url = packageUrl(entry, release.version, location.origin);
+      download.href = url.href;
+      download.textContent = "下载 " + labels[select.value];
+      const checksum = document.getElementById("checksum");
+      checksum.href = new URL("SHA256SUMS", url).href; checksum.hidden = false;
+    }
+  };
+  select.addEventListener("change", render);
+  render();
+  status.textContent = "最新版本 v" + release.version;
+} catch {
+  status.textContent = "最新版本暂时无法获取，请稍后刷新。";
+}
 </script>
 </body></html>

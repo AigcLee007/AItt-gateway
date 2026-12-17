@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createManifest } from "../make-update-manifest.mjs";
+import { verifyRelease } from "../verify-release.mjs";
 import { detectPlatform, packageUrl } from "../download-site/platform.js";
 test("detects Windows and both Mac architectures and asks when the browser hides the chip", () => {
   assert.equal(detectPlatform({ platform: "Win32" }), "windows-x86_64");
@@ -41,6 +42,12 @@ test("requires every platform and generates unsigned hashes, download URLs and u
       writeFileSync(join(source, "Aittcoway_0.4.2_" + suffix), suffix);
     }
     const manifest = createManifest(source, output, "0.4.2");
+    assert.equal(verifyRelease(output, "v0.4.2").files.length, 5);
+    assert.throws(() => verifyRelease(output, "v0.4.3"), /Tag and manifest/);
+    const installer = join(output, "Aittcoway_0.4.2_x64-setup.exe");
+    writeFileSync(installer, "corrupt");
+    assert.throws(() => verifyRelease(output, "v0.4.2"), /hashes differ/);
+    writeFileSync(installer, "x64-setup.exe");
     assert.equal(Object.keys(manifest.platforms).length, 3);
     for (const [platform, entry] of Object.entries(manifest.platforms)) {
       assert.equal(entry.signature, undefined);

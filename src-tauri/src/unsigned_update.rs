@@ -176,7 +176,7 @@ impl Update {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000);
             command
-                .args(["/P", "/R", "/UPDATE"])
+                .args(["/P", "/UPDATE"])
                 .spawn()
                 .map_err(|e| e.to_string())?;
             app.exit(0);
@@ -187,7 +187,10 @@ impl Update {
             let archive = folder.join("Aittcoway.app.tar.gz");
             std::fs::write(&archive, &bytes).map_err(|e| e.to_string())?;
             let executable = std::env::current_exe().map_err(|e| e.to_string())?;
-            let bundle = executable.ancestors().nth(3).ok_or("无法确定应用目录")?;
+            let bundle = executable
+                .ancestors()
+                .find(|path| path.extension().and_then(|part| part.to_str()) == Some("app"))
+                .ok_or("无法确定应用目录")?;
             if bundle.extension().and_then(|s| s.to_str()) != Some("app") {
                 return Err("请从 Applications 中启动安装版".into());
             }

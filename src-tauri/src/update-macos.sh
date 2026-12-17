@@ -43,7 +43,7 @@ elif [ "$mode" = replace ]; then
     /usr/bin/open "$destination"
     exit 1
   fi
-  /bin/rm -rf "$staged"
+  /bin/rm -rf "$staged" || true
   /bin/rm -f "$archive" "$record"
 else
   exit 1

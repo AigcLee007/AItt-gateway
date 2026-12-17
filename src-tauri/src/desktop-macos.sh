@@ -54,6 +54,7 @@ case "$AW_ACTION" in
       /bin/rm -rf "$work"
     }
     trap cleanup EXIT
+    /bin/mkdir -p "$work/mount"
     /usr/bin/hdiutil attach "$AW_FILE" -mountpoint "$work/mount" -readonly -nobrowse -quiet
     mounted=true
     source="$work/mount/$app_name.app"

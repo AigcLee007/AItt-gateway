@@ -88,6 +88,7 @@ import {
   type SettingsSection,
   type View,
 } from "@/lib/navigation";
+import { CodexPoolMonitor } from "@/components/aittcoway/CodexPool";
 import { GatewayPage } from "@/components/aittcoway/GatewayPage";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { useUpdate } from "@/contexts/UpdateContext";
@@ -1982,6 +1983,7 @@ function App() {
       value={useAppWindowControls ? <WindowControls /> : null}
     >
       <div className="flex h-screen overflow-hidden bg-app text-fg-1 selection:bg-action/25">
+        <CodexPoolMonitor />
         <Sidebar
           activeApp={activeApp}
           view={currentView}

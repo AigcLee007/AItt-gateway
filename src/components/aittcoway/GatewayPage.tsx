@@ -1,11 +1,12 @@
 import {
-  OfficialAccounts,
   checkStore,
   boundId,
   validateTarget,
   matchesLogin,
   type Target,
-} from "./OfficialAccounts";
+} from "./officialBindings";
+import { OfficialAccounts } from "./OfficialAccounts";
+import { poolEvent, beginManualSwitch } from "./CodexPool";
 import { DesktopPanel, isDesktop, protectSwitch } from "./DesktopPanel";
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
@@ -427,8 +428,33 @@ export function GatewayPage({
       setTestPending(null);
     }
   }
+  useEffect(() => {
+    function changed(event: Event) {
+      const target = (event as CustomEvent<Target>).detail;
+      setStates((p) => ({
+        ...p,
+        codex: {
+          model: "",
+          ...p.codex,
+          current: target.providerId,
+          managed: true,
+          officialAccount: target.login,
+        },
+      }));
+      setPending((p) => (p?.app === "codex" ? null : p));
+      setNotice("账号池已更新 Codex 配置，请在客户端核对登录。");
+    }
+    window.addEventListener(poolEvent, changed);
+    return () => window.removeEventListener(poolEvent, changed);
+  }, []);
   async function apply() {
     if (!pending || locked.current || !native) return;
+    const finish = pending.app === "codex" ? beginManualSwitch() : undefined;
+    if (finish === null) {
+      setPending(null);
+      setNotice("账号池正在切换，请稍后再试。");
+      return;
+    }
     locked.current = true;
     setBusy(true);
     const { app, mode } = pending;
@@ -534,11 +560,15 @@ export function GatewayPage({
           ? warnings.join("\n")
           : target && app === "claude-desktop"
             ? "Claude 已打开，请在客户端完成账号切换。"
-            : pending.launch
-              ? "客户端已启动。请在客户端发送消息验证连接。"
-              : app === "workbuddy"
-                ? "模型已添加。请在 WorkBuddy 模型菜单中选择对应模型。"
-                : "配置已启用，请重启客户端。实际调用尚未验证。",
+            : target && app === "codex"
+              ? "已用 " +
+                target.login +
+                " 的配置启动 Codex，请在桌面版核对邮箱。"
+              : pending.launch
+                ? "客户端已启动。请在客户端发送消息验证连接。"
+                : app === "workbuddy"
+                  ? "模型已添加。请在 WorkBuddy 模型菜单中选择对应模型。"
+                  : "配置已启用，请重启客户端。实际调用尚未验证。",
       );
       setPending(null);
       await queryClient.invalidateQueries({ queryKey: ["providers"] });
@@ -548,6 +578,7 @@ export function GatewayPage({
         setNotice(safeError(error));
       }
     } finally {
+      finish?.();
       locked.current = false;
       if (mounted.current) setBusy(false);
     }
@@ -861,6 +892,13 @@ export function GatewayPage({
                             current={state?.current ?? ""}
                             onProfilesChanged={() => setConfirmed(null)}
                             manage={() => onManageOfficial("codex_oauth")}
+                            manualLogin={() =>
+                              setPending({
+                                app: "codex",
+                                mode: "official",
+                                launch: true,
+                              })
+                            }
                             choose={(target) =>
                               setPending({
                                 app: client.id,
@@ -981,42 +1019,42 @@ export function GatewayPage({
                             应用配置
                           </button>
                         )}
-                        <button
-                          className="aw-primary"
-                          disabled={
-                            !native ||
-                            busy ||
-                            installing ||
-                            loading ||
-                            (mode === "relay" &&
-                              (!apiKey.trim() || !state?.model.trim()))
-                          }
-                          onClick={() => {
-                            if (
-                              mode === "official" &&
-                              client.id === "workbuddy"
-                            )
-                              onManageOfficial("workbuddy_account");
-                            else
-                              setPending({
-                                app: client.id,
-                                mode,
-                                launch: isDesktop(client.id),
-                              });
-                          }}
-                        >
-                          {isDesktop(client.id)
-                            ? mode === "relay"
-                              ? "应用并启动"
-                              : client.id === "codex"
-                                ? "使用客户端自行登录"
+                        {!(client.id === "codex" && mode === "official") && (
+                          <button
+                            className="aw-primary"
+                            disabled={
+                              !native ||
+                              busy ||
+                              installing ||
+                              loading ||
+                              (mode === "relay" &&
+                                (!apiKey.trim() || !state?.model.trim()))
+                            }
+                            onClick={() => {
+                              if (
+                                mode === "official" &&
+                                client.id === "workbuddy"
+                              )
+                                onManageOfficial("workbuddy_account");
+                              else
+                                setPending({
+                                  app: client.id,
+                                  mode,
+                                  launch: isDesktop(client.id),
+                                });
+                            }}
+                          >
+                            {isDesktop(client.id)
+                              ? mode === "relay"
+                                ? "应用并启动"
                                 : "启动官方客户端"
-                            : mode === "official"
-                              ? client.id === "workbuddy"
-                                ? "管理账号"
-                                : "切换官方配置"
-                              : "应用配置"}
-                        </button>
+                              : mode === "official"
+                                ? client.id === "workbuddy"
+                                  ? "管理账号"
+                                  : "切换官方配置"
+                                : "应用配置"}
+                          </button>
+                        )}
                       </div>
                     </article>
                   );

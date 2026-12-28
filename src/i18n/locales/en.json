@@ -245,6 +245,8 @@
     "terminalOpened": "Terminal opened",
     "terminalOpenFailed": "Failed to open terminal",
     "openTerminalDialog": {
+      "advanced": "Advanced options",
+      "codexDescription": "This opens Codex CLI with {{name}} in your project folder. To switch desktop accounts, cancel and select the account in the Codex section of the connection workspace.",
       "title": "Open a terminal in which folder?",
       "description": "A terminal opens in the folder you pick and starts {{app}} with \"{{name}}\"'s settings. Usually you'd pick your project folder.",
       "isolationTitle": "This terminal is isolated",

@@ -39,6 +39,7 @@ describe("AutoUpdatePrompt", () => {
   beforeEach(() => {
     localStorage.clear();
     update.updateInfo = null;
+    update.autoUpdateDownloading = false;
     update.isDismissed = false;
     api.installUpdateAndRestart.mockReset();
     api.installUpdateAndRestart.mockResolvedValue(true);
@@ -51,6 +52,18 @@ describe("AutoUpdatePrompt", () => {
   it("renders nothing until an update has been downloaded", () => {
     const { container } = render(<AutoUpdatePrompt />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("stays silent while prefetching and offers installation only after verification", () => {
+    update.updateInfo = { availableVersion: "0.4.7" };
+    update.autoUpdateDownloading = true;
+    const { container, rerender } = render(<AutoUpdatePrompt />);
+    expect(container).toBeEmptyDOMElement();
+    update.autoUpdateDownloading = false;
+    update.readyUpdate = { version: "0.4.7" };
+    rerender(<AutoUpdatePrompt />);
+    expect(screen.getByText("autoUpdate.installNow")).toBeEnabled();
+    expect(api.installUpdateAndRestart).not.toHaveBeenCalled();
   });
 
   it("asks before installing and warns when routing is in use", () => {

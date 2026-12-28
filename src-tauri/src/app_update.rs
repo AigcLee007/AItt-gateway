@@ -1,4 +1,4 @@
-//! 定时检查更新，用户确认后下载、校验完整性并安装。
+//! 后台检查、预下载并校验，用户确认后才安装。
 
 use crate::sync_utils::MutexExt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -92,7 +92,7 @@ pub fn ready() -> Option<ReadyUpdate> {
 pub fn status(routing_in_use: bool) -> AutoUpdateStatus {
     AutoUpdateStatus {
         supported: auto_install_supported(),
-        enabled: true,
+        enabled: crate::settings::get_settings().background_download_enabled,
         downloading: DOWNLOADING.load(Ordering::SeqCst),
         ready: ready(),
         available: AVAILABLE.lock_recover().clone(),
@@ -153,86 +153,99 @@ pub fn build_updater(app: &AppHandle) -> Result<Updater, String> {
     Ok(Updater::new(app))
 }
 
-struct DownloadingFlag;
+static TRANSFER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PREFERENCE_CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
-impl Drop for DownloadingFlag {
-    fn drop(&mut self) {
-        DOWNLOADING.store(false, Ordering::SeqCst);
+pub async fn transfer_lock() -> tokio::sync::MutexGuard<'static, ()> {
+    TRANSFER.lock().await
+}
+
+pub fn download_preference_changed(app: &AppHandle) {
+    PREFERENCE_CHANGED.notify_one();
+    if !crate::settings::get_settings().background_download_enabled {
+        discard_pending(app);
     }
 }
 
-/// 检查并下载最新版本，放进缓存，然后通知前端和托盘。已经下好同一版本就直接返回。
-/// 同时只跑一份：正在下载时再调用，返回当前缓存（可能为空）。
+struct DownloadingFlag<'a>(&'a AppHandle);
+impl Drop for DownloadingFlag<'_> {
+    fn drop(&mut self) {
+        DOWNLOADING.store(false, Ordering::SeqCst);
+        let _ = self.0.emit("app-update-downloading", false);
+    }
+}
+
 pub async fn download_latest(app: &AppHandle) -> Result<Option<ReadyUpdate>, String> {
-    if DOWNLOADING.swap(true, Ordering::SeqCst) {
+    refresh(app, true).await
+}
+
+async fn refresh(app: &AppHandle, manual: bool) -> Result<Option<ReadyUpdate>, String> {
+    let _transfer = transfer_lock().await;
+    if is_installing() {
         return Ok(ready());
     }
-    let _flag = DownloadingFlag;
-
-    let Some(update) = build_updater(app)?
-        .check()
-        .await
-        .map_err(|e| format!("检查更新失败: {e}"))?
-    else {
-        // 已是最新（或缓存的版本被撤回了）：缓存的包不能再装。
+    let update = build_updater(app)?.check().await?;
+    let available = update.as_ref().map(|u| ReadyUpdate {
+        version: u.version.clone(),
+        notes: u.body.clone(),
+    });
+    if ready() != available {
         discard_pending(app);
-        return Ok(None);
-    };
-
-    let cached_same_version = pending_guard()
-        .as_ref()
-        .is_some_and(|pending| pending.update.version == update.version);
-    if cached_same_version {
-        return Ok(ready());
     }
-
-    log::info!("后台下载应用更新: {}", update.version);
-    // download() 校验清单中的 SHA-256 和大小。
-    let bytes = update
-        .download(|_, _| {}, || {})
-        .await
-        .map_err(|e| format!("下载更新失败: {e}"))?;
-    log::info!("应用更新已下载，等待用户确认安装: {}", update.version);
-
+    let download = update.is_some()
+        && ready().is_none()
+        && (manual || crate::settings::get_settings().background_download_enabled);
+    let _flag = download.then(|| {
+        DOWNLOADING.store(true, Ordering::SeqCst);
+        let _ = app.emit("app-update-downloading", true);
+        DownloadingFlag(app)
+    });
+    *AVAILABLE.lock_recover() = available.clone();
+    let _ = app.emit(UPDATE_AVAILABLE_EVENT, available);
+    let Some(update) = update.filter(|_| download) else {
+        return Ok(ready());
+    };
+    let bytes = update.download(|_, _| {}, || {}).await?;
     let ready_update = ReadyUpdate {
         version: update.version.clone(),
         notes: update.body.clone(),
     };
-    *pending_guard() = Some(PendingUpdate { update, bytes });
-
+    {
+        let mut pending = pending_guard();
+        if !manual && !crate::settings::get_settings().background_download_enabled {
+            return Ok(None);
+        }
+        *pending = Some(PendingUpdate { update, bytes });
+    }
     let _ = app.emit(UPDATE_READY_EVENT, Some(&ready_update));
     crate::tray::refresh_tray_menu(app);
     Ok(Some(ready_update))
 }
 
-/// 启动一分钟后检查一次，之后每 6 小时一次，仅获取更新元数据。
-///
-/// 开发构建不跑：dev 和正式版共用 `~/.aittcoway/settings.json`，开着开关的话每次 `pnpm dev`
-/// 都会下一遍正式安装包，而 dev 二进制根本装不了。需要时在关于页手动触发。
+/// Changing the preference also cancels an in-flight background transfer.
 pub fn spawn_background_loop(app: AppHandle) {
-    if !UPDATE_FEED_CONFIGURED || cfg!(debug_assertions) {
+    if !auto_install_supported() || cfg!(debug_assertions) {
         return;
     }
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(FIRST_CHECK_DELAY).await;
+        let mut delay = FIRST_CHECK_DELAY;
         loop {
-            if auto_install_supported() {
-                match build_updater(&app) {
-                    Ok(updater) => match updater.check().await {
-                        Ok(update) => {
-                            let available = update.map(|update| ReadyUpdate {
-                                version: update.version,
-                                notes: update.body,
-                            });
-                            *AVAILABLE.lock_recover() = available.clone();
-                            let _ = app.emit(UPDATE_AVAILABLE_EVENT, available);
-                        }
-                        Err(e) => log::warn!("检查更新失败: {e}"),
-                    },
-                    Err(e) => log::warn!("初始化更新器失败: {e}"),
+            tokio::select! {
+                _ = tokio::time::sleep(delay) => {},
+                _ = PREFERENCE_CHANGED.notified() => {},
+            }
+            delay = CHECK_INTERVAL;
+            tokio::select! {
+                result = refresh(&app, false) => {
+                    if let Err(e) = result {
+                        log::warn!("后台更新失败: {e}");
+                        delay = Duration::from_secs(15 * 60);
+                    }
+                }
+                _ = PREFERENCE_CHANGED.notified() => {
+                    delay = Duration::ZERO;
                 }
             }
-            tokio::time::sleep(CHECK_INTERVAL).await;
         }
     });
 }

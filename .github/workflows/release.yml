@@ -61,7 +61,7 @@ jobs:
         run: node scripts/check-release.mjs
       - run: pnpm typecheck
       - name: Test gateway and release
-        run: pnpm exec vitest run tests/config/aittcoway.test.ts tests/config/aittcowayConnection.test.ts tests/components/AittcowayGateway.test.tsx tests/components/DesktopPanel.test.tsx tests/contexts/UpdateContext.autoUpdate.test.tsx tests/components/AutoUpdatePrompt.test.tsx --maxWorkers=2 --minWorkers=1
+        run: pnpm exec vitest run tests/config/aittcoway.test.ts tests/config/aittcowayConnection.test.ts tests/components/AittcowayGateway.test.tsx tests/components/DesktopPanel.test.tsx tests/components/CodexPool.test.tsx tests/components/OpenTerminalDialog.test.tsx tests/contexts/UpdateContext.autoUpdate.test.tsx tests/components/AutoUpdatePrompt.test.tsx --maxWorkers=2 --minWorkers=1
       - run: node --test scripts/tests/release.test.mjs
       - name: Check macOS installer scripts
         if: runner.os == 'macOS'

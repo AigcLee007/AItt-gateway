@@ -128,7 +128,7 @@ pub async fn save_settings(
     let tray_style_changed = merged.native_tray_menu != existing.native_tray_menu;
     let visible_apps_changed = merged.visible_apps.clone().unwrap_or_default()
         != existing.visible_apps.clone().unwrap_or_default();
-    let auto_update_disabled = existing.auto_update_enabled && !merged.auto_update_enabled;
+    let download_changed = existing.background_download_enabled != merged.background_download_enabled;
     let without_login_changed =
         merged.codex_proxy_without_official_login != existing.codex_proxy_without_official_login;
     let preserve_login_changed = merged.preserve_codex_official_auth_on_switch
@@ -190,9 +190,8 @@ pub async fn save_settings(
         crate::tray::refresh_tray_menu(&app);
     }
 
-    // 关闭自动更新时立即释放内存里已下载的安装包字节，避免几十 MB 常驻进程。
-    if auto_update_disabled {
-        crate::app_update::discard_pending(&app);
+    if download_changed {
+        crate::app_update::download_preference_changed(&app);
     }
 
     // 立即重写，失败时回滚设置，免得界面显示已改好、客户端还是旧的。
@@ -437,6 +436,7 @@ pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> 
     let Some(_installing) = crate::app_update::begin_install() else {
         return Err("正在安装更新，请稍候".to_string());
     };
+    let _transfer = crate::app_update::transfer_lock().await;
     let checked = match crate::app_update::build_updater(&app)?.check().await {
         Ok(update) => update,
         Err(e) => {

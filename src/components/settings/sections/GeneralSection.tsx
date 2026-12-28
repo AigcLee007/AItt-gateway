@@ -215,6 +215,19 @@ export function GeneralSection({
 
       <SettingsBlock title={t("settings.general.updates")}>
         <SettingsCard>
+          {!isLinux() && (
+            <SettingsSwitchRow
+              label={t("autoUpdate.toggle")}
+              help={{
+                title: t("autoUpdate.toggle"),
+                body: t("autoUpdate.toggleHelp"),
+              }}
+              checked={settings.backgroundDownloadEnabled ?? true}
+              onCheckedChange={(value) =>
+                void onAutoSave({ backgroundDownloadEnabled: value })
+              }
+            />
+          )}
           <SettingsSwitchRow
             label={t("settings.general.checkToolUpdates")}
             help={{

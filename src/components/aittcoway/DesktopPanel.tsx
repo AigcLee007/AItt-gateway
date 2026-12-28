@@ -25,16 +25,26 @@ export async function protectSwitch(
   providers: Record<string, Provider>,
   apply: () => Promise<void>,
   editsRelay = true,
+  automatic?: { expected: string; canProceed: () => Promise<boolean> },
 ) {
   const old = await providersApi.getCurrent(client);
   const previous = providers["aittcoway-" + client];
   const status = await action(client, "status");
   if (!status.version) throw Error("请先安装客户端");
+  if (
+    automatic &&
+    (!status.running ||
+      old !== automatic.expected ||
+      !(await automatic.canProceed()))
+  )
+    return false;
   await invoke("create_db_backup");
+  if (automatic && !(await automatic.canProceed())) return false;
   if (status.running) await action(client, "close");
   try {
     await apply();
     await action(client, "launch");
+    return true;
   } catch (error) {
     try {
       const live = await action(client, "status");
@@ -58,6 +68,7 @@ export async function protectSwitch(
         if (!(await providersApi.delete("aittcoway-" + client, client)))
           throw Error("remove");
       }
+      if (automatic && status.running) await action(client, "launch");
     } catch {
       throw Error("无法确认已恢复原配置，请退出客户端并检查「备份与恢复」。");
     }

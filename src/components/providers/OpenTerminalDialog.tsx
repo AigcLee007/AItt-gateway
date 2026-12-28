@@ -345,10 +345,15 @@ export function OpenTerminalDialog({
         <DialogHeader>
           <DialogTitle>{t("provider.openTerminalDialog.title")}</DialogTitle>
           <DialogDescription>
-            {t("provider.openTerminalDialog.description", {
-              name: provider?.name ?? "",
-              app: TERMINAL_APP_NAMES[appId] ?? "Claude Code",
-            })}
+            {t(
+              appId === "codex"
+                ? "provider.openTerminalDialog.codexDescription"
+                : "provider.openTerminalDialog.description",
+              {
+                name: provider?.name ?? "",
+                app: TERMINAL_APP_NAMES[appId] ?? "Claude Code",
+              },
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -472,56 +477,65 @@ export function OpenTerminalDialog({
             </div>
           )}
 
-          <label className="flex cursor-pointer select-none items-start gap-2">
-            <Checkbox
-              checked={skipPermissions}
-              disabled={opening}
-              onCheckedChange={(value) => setSkipPermissions(value === true)}
-              className="mt-0.5"
-            />
-            <span className="min-w-0 text-body text-fg-1">
-              {t("provider.openTerminalDialog.skipPermissions")}
-              <code className="ms-1.5 break-all font-mono text-caption text-fg-3">
-                {skipPermissionsFlag(appId)}
-              </code>
-            </span>
-          </label>
-
-          <div className="space-y-1">
-            <label
-              htmlFor="open-terminal-extra-args"
-              className="text-caption text-fg-3"
-            >
-              {t("provider.openTerminalDialog.extraArgs")}
+          <details
+            key={provider?.id}
+            open={skipPermissions || !!extraArgs.trim()}
+            className="space-y-3"
+          >
+            <summary className="cursor-pointer text-caption text-fg-3">
+              {t("provider.openTerminalDialog.advanced")}
+            </summary>
+            <label className="flex cursor-pointer select-none items-start gap-2">
+              <Checkbox
+                checked={skipPermissions}
+                disabled={opening}
+                onCheckedChange={(value) => setSkipPermissions(value === true)}
+                className="mt-0.5"
+              />
+              <span className="min-w-0 text-body text-fg-1">
+                {t("provider.openTerminalDialog.skipPermissions")}
+                <code className="ms-1.5 break-all font-mono text-caption text-fg-3">
+                  {skipPermissionsFlag(appId)}
+                </code>
+              </span>
             </label>
-            <Input
-              id="open-terminal-extra-args"
-              value={extraArgs}
-              disabled={opening}
-              onChange={(event) => setExtraArgs(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                // WebKit 输入法回车确认候选词时 isComposing 已是 false，只剩 keyCode 229 可辨认
-                if (
-                  event.nativeEvent.isComposing ||
-                  event.nativeEvent.keyCode === 229
-                )
-                  return;
-                event.preventDefault();
-                void handleOpen();
-              }}
-              placeholder={t(
-                "provider.openTerminalDialog.extraArgsPlaceholder",
-              )}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoCorrect="off"
-              className="font-mono"
-            />
-            <p className="text-caption text-fg-3">
-              {t("provider.openTerminalDialog.extraArgsHint")}
-            </p>
-          </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="open-terminal-extra-args"
+                className="text-caption text-fg-3"
+              >
+                {t("provider.openTerminalDialog.extraArgs")}
+              </label>
+              <Input
+                id="open-terminal-extra-args"
+                value={extraArgs}
+                disabled={opening}
+                onChange={(event) => setExtraArgs(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  // WebKit 输入法回车确认候选词时 isComposing 已是 false，只剩 keyCode 229 可辨认
+                  if (
+                    event.nativeEvent.isComposing ||
+                    event.nativeEvent.keyCode === 229
+                  )
+                    return;
+                  event.preventDefault();
+                  void handleOpen();
+                }}
+                placeholder={t(
+                  "provider.openTerminalDialog.extraArgsPlaceholder",
+                )}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                className="font-mono"
+              />
+              <p className="text-caption text-fg-3">
+                {t("provider.openTerminalDialog.extraArgsHint")}
+              </p>
+            </div>
+          </details>
         </div>
 
         <DialogFooter>

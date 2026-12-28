@@ -107,6 +107,71 @@ pub fn desktop_cancel() -> bool {
         .compare_exchange(1, 2, Ordering::SeqCst, Ordering::SeqCst)
         .is_ok()
 }
+fn retry_download(status: reqwest::StatusCode, at_entry: bool) -> bool {
+    status != reqwest::StatusCode::TOO_MANY_REQUESTS
+        && (at_entry || status.is_server_error() || status == reqwest::StatusCode::REQUEST_TIMEOUT)
+}
+
+#[test]
+fn desktop_download_retry_policy() {
+    use reqwest::StatusCode as S;
+    assert!(retry_download(S::NOT_FOUND, true));
+    assert!(retry_download(S::FOUND, true));
+    assert!(retry_download(S::BAD_GATEWAY, false));
+    assert!(retry_download(S::REQUEST_TIMEOUT, false));
+    assert!(!retry_download(S::NOT_FOUND, false));
+    assert!(!retry_download(S::FOUND, false));
+    assert!(!retry_download(S::TOO_MANY_REQUESTS, true));
+}
+
+async fn fetch_package(
+    http: &reqwest::Client,
+    site: &str,
+    platform: &str,
+) -> Result<reqwest::Response, String> {
+    let entry = format!("{site}.agentsmirror.com");
+    let mirror = format!("{site}-r2.agentsmirror.com");
+    let mut first_error = None;
+    for host in [&entry, &mirror] {
+        let (message, retry) = match http
+            .get(format!("https://{host}/latest/{platform}"))
+            .send()
+            .await
+        {
+            Ok(res) if res.status() == reqwest::StatusCode::OK => return Ok(res),
+            Ok(res) => {
+                let actual = res.url().host_str().unwrap_or(host);
+                let status = res.status();
+                let reason = if status.is_redirection() {
+                    "安装包重定向受限"
+                } else if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+                    "请求过于频繁，请稍后重试"
+                } else {
+                    "下载服务不可用"
+                };
+                (
+                    format!("{reason}（{actual}，HTTP {}）", status.as_u16()),
+                    retry_download(status, actual == entry),
+                )
+            }
+            Err(_) => (format!("连接下载服务失败（{host}），请检查网络"), true),
+        };
+        if let Some(first) = first_error {
+            return Err(if first == message {
+                message
+            } else {
+                format!("{first}；{message}")
+            });
+        }
+        if !retry {
+            return Err(message);
+        }
+        first_error = Some(message);
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    unreachable!("two download endpoints")
+}
+
 #[tauri::command]
 pub async fn desktop_install(client: String, progress: Channel<Value>) -> Result<Value, String> {
     let site = source(&client)?;
@@ -150,18 +215,11 @@ pub async fn desktop_install(client: String, progress: Channel<Value>) -> Result
             .read_timeout(Duration::from_secs(60))
             .build()
             .map_err(|_| "无法初始化下载")?;
-        let mut res = http
-            .get(format!("https://{site}.agentsmirror.com/latest/{platform}"))
-            .send()
-            .await
-            .map_err(|_| "连接下载服务失败，请检查网络后重试")?;
-        if res.status() != reqwest::StatusCode::OK {
-            return Err("下载服务不可用，请稍后重试");
-        }
+        let mut res = fetch_package(&http, site, &platform).await?;
         let total = res.content_length().unwrap_or_default();
         const MAX: u64 = 2_147_483_648;
         if total > MAX {
-            return Err("安装包超出大小限制");
+            return Err("安装包超出大小限制".to_string());
         }
         let mut f = std::fs::File::create(&path).map_err(|_| "无法写入临时目录")?;
         let mut bytes = 0u64;
@@ -170,7 +228,7 @@ pub async fn desktop_install(client: String, progress: Channel<Value>) -> Result
         while let Some(chunk) = res.chunk().await.map_err(|_| "下载中断，请重试")? {
             bytes += chunk.len() as u64;
             if bytes > MAX {
-                return Err("安装包超出大小限制");
+                return Err("安装包超出大小限制".to_string());
             }
             f.write_all(&chunk)
                 .map_err(|_| "写入失败，请检查磁盘空间")?;
@@ -180,7 +238,7 @@ pub async fn desktop_install(client: String, progress: Channel<Value>) -> Result
             }
         }
         if bytes == 0 || (total != 0 && total != bytes) {
-            return Err("下载不完整，请重试");
+            return Err("下载不完整，请重试".to_string());
         }
         Ok(())
     };

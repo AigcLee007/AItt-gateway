@@ -11,7 +11,7 @@ import { extractErrorMessage } from "@/utils/errorUtils";
 const ROUTING_REFRESH_MS = 5000;
 
 /**
- * 发现更新后征求用户同意，确认一次后下载、校验完整性并安装。
+ * 后台下载期间不打扰用户，安装始终需要确认。
  */
 export function AutoUpdatePrompt() {
   const { t } = useTranslation();
@@ -30,7 +30,8 @@ export function AutoUpdatePrompt() {
   const [installing, setInstalling] = useState(false);
 
   const version = readyUpdate?.version ?? updateInfo?.availableVersion;
-  const visible = !!version && !isDismissed && autoUpdateSupported;
+  const visible =
+    !autoUpdateDownloading && !!version && !isDismissed && autoUpdateSupported;
 
   // 显示期间定时重取状态：用户可能在提示挂着时才开路由，「请求会中断」的警告要跟上
   useEffect(() => {

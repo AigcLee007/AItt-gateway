@@ -245,6 +245,8 @@
     "terminalOpened": "ターミナルを開きました",
     "terminalOpenFailed": "ターミナルを開けませんでした",
     "openTerminalDialog": {
+      "advanced": "詳細設定",
+      "codexDescription": "プロジェクトフォルダーで {{name}} を使って Codex CLI を起動します。デスクトップ版のアカウントは接続画面の Codex で切り替えてください。",
       "title": "どのフォルダでターミナルを開きますか？",
       "description": "選んだフォルダでターミナルを開き、「{{name}}」の設定で {{app}} を起動します。通常はプロジェクトのフォルダを選びます。",
       "isolationTitle": "このターミナルは分離されています",

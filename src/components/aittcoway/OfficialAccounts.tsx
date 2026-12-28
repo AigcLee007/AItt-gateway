@@ -1,79 +1,18 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { invoke } from "@tauri-apps/api/core";
 import { authGetStatus } from "@/lib/api/auth";
 import { providersApi } from "@/lib/api/providers";
 import { subscriptionApi } from "@/lib/api/subscription";
-import type { Provider } from "@/types";
+import {
+  storage,
+  boundId,
+  matchesLogin,
+  readProfiles,
+  type Profile,
+  type Target,
+} from "./officialBindings";
+import { PoolControls, usePool } from "./CodexPool";
 
-export type Target = {
-  id: string;
-  label: string;
-  providerId: string;
-  login: string;
-};
-type Profile = { id: string; label: string; login: string };
-const storage = "aittcoway.desktop.profiles.v1.";
-export function boundId(p?: Provider) {
-  const b = p?.meta?.authBinding;
-  return p?.category === "official" &&
-    b?.source === "managed_account" &&
-    b.authProvider === "codex_oauth"
-    ? b.accountId
-    : undefined;
-}
-export function readProfiles(client: string): Profile[] {
-  const profiles: Profile[] = JSON.parse(
-    localStorage.getItem(storage + client) || "[]",
-  );
-  if (
-    !Array.isArray(profiles) ||
-    profiles.some(
-      (p) =>
-        !p ||
-        !p.id ||
-        ![p.id, p.label, p.login].every((v) => typeof v === "string"),
-    )
-  )
-    throw Error("账号备注无法读取");
-  return profiles;
-}
-export async function validateTarget(
-  client: string,
-  target: Target,
-  providers: Record<string, Provider>,
-) {
-  if (client === "codex") {
-    const status = await authGetStatus("codex_oauth");
-    const row = status.accounts.find((a) => a.id === target.id);
-    if (
-      !row ||
-      row.reauth_required ||
-      row.requires_reauth ||
-      row.login !== target.login ||
-      boundId(providers[target.providerId]) !== target.id
-    )
-      throw Error("账号或授权已变化，请刷新账号并重新授权。");
-  } else if (
-    client !== "claude-desktop" ||
-    target.providerId !== "claude-desktop-official" ||
-    !readProfiles(client).some(
-      (p) =>
-        p.id === target.id &&
-        p.login === target.login &&
-        p.label === target.label,
-    )
-  )
-    throw Error("账号已变化，请重新选择。");
-}
-export async function checkStore() {
-  await invoke("check_codex_desktop_store");
-}
-export async function matchesLogin(id: string) {
-  return (
-    (await invoke<boolean>("codex_login_matches", { accountId: id })) === true
-  );
-}
 function Quota({ id }: { id: string }) {
   const q = useQuery({
     queryKey: ["codex_oauth", "quota", id],
@@ -102,11 +41,16 @@ function Quota({ id }: { id: string }) {
             {data.tiers.map((t, i) => {
               const left = Math.max(
                 0,
-                Math.min(100, Math.round(100 - t.utilization)),
+                Math.min(100, Math.ceil(100 - t.utilization)),
               );
               return (
                 <span key={i} className={left <= 10 ? "aw-error" : ""}>
-                  {t.name} 剩余 {left}%{left <= 10 ? " · 额度不足" : ""}
+                  {{
+                    five_hour: "5 小时",
+                    seven_day: "每周",
+                    thirty_day: "30 天",
+                  }[t.name] ?? t.name}{" "}
+                  剩余 {left}%{left <= 10 ? " · 额度不足" : ""}
                 </span>
               );
             })}
@@ -123,14 +67,17 @@ export function OfficialAccounts({
   manage,
   onProfilesChanged,
   choose,
+  manualLogin,
 }: {
   client: "codex" | "claude-desktop";
   busy: boolean;
   current: string;
   manage: () => void;
   onProfilesChanged: () => void;
+  manualLogin: () => void;
   choose: (t: Target) => void;
 }) {
+  const pool = usePool();
   const codex = client === "codex";
   const [removing, setRemoving] = useState("");
   const [editing, setEditing] = useState<Profile | null>(null);
@@ -243,9 +190,10 @@ export function OfficialAccounts({
       </div>
       <p className="aw-hint">
         {codex
-          ? "在客户端完成官方登录"
+          ? "点击目标邮箱下的「切换并启动」。Codex 桌面版会重启，请先保存工作。无需选择文件夹。"
           : "仅在本机记录邮箱和工作区。切换时请在 Claude 内选择工作区或重新登录，密码由官方客户端处理。"}
       </p>
+      {codex && <PoolControls busy={busy} />}
       {codex && (
         <button
           className="aw-link"
@@ -256,6 +204,16 @@ export function OfficialAccounts({
         </button>
       )}
       {query.isError && <p role="alert">无法读取授权，请刷新重试。</p>}
+      {codex && query.isSuccess && !rows.length && (
+        <>
+          <p className="aw-hint">
+            还没有已授权的账号。添加授权后即可在这里切换。
+          </p>
+          <button className="aw-link" disabled={busy} onClick={manualLogin}>
+            使用客户端自行登录
+          </button>
+        </>
+      )}
       {rows.map((row) => (
         <div className="aw-identity" key={row.id}>
           <strong>{row.label || row.login}</strong>
@@ -273,6 +231,23 @@ export function OfficialAccounts({
                       : "已授权"}
             </small>
           )}
+          {codex &&
+            pool.enabled &&
+            !row.expired &&
+            row.providerId &&
+            pool.states[row.id] && (
+              <small>
+                {pool.states[row.id] === "empty"
+                  ? "额度用完 · 等待恢复"
+                  : pool.states[row.id] === "expired"
+                    ? "需重新授权"
+                    : pool.states[row.id] === "unknown"
+                      ? "额度待确认"
+                      : row.selected
+                        ? "当前账号"
+                        : "备用"}
+              </small>
+            )}
           {codex && !row.expired && <Quota id={row.id} />}
           <div className="aw-actions">
             <button

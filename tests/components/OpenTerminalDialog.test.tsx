@@ -78,6 +78,18 @@ describe("OpenTerminalDialog", () => {
     });
   });
 
+  it("explains the Codex desktop alternative and collapses unused options", () => {
+    renderDialog(vi.fn(), provider, "codex");
+    expect(
+      screen.getByText("provider.openTerminalDialog.codexDescription"),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByText("provider.openTerminalDialog.advanced")
+        .closest("details")?.open,
+    ).toBe(false);
+  });
+
   const agyOfficial = (accountId?: string) =>
     ({
       id: "agy-official",
@@ -230,6 +242,7 @@ describe("OpenTerminalDialog", () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(["/work/alpha"]));
     const onClose = renderDialog();
 
+    fireEvent.click(screen.getByText("provider.openTerminalDialog.advanced"));
     const checkbox = screen.getByRole("checkbox");
     expect(checkbox).not.toBeChecked();
     fireEvent.click(checkbox);

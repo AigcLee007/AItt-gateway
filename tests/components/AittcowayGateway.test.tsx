@@ -145,6 +145,28 @@ describe("Aittcoway gateway", () => {
       accountId: "B",
     });
     expect(api.update).not.toHaveBeenCalled();
+    expect(screen.queryByText("使用客户端自行登录")).toBeNull();
+    const back = await waitFor(() => {
+      const row = within(screen.getByText("A@example.com").parentElement!);
+      const button = row.getByRole("button", { name: "切换并启动" });
+      expect(button.hasAttribute("disabled")).toBe(false);
+      return button;
+    });
+    api.invoke.mockClear();
+    fireEvent.click(back);
+    fireEvent.click(screen.getByRole("button", { name: "确认切换并启动" }));
+    await waitFor(() =>
+      expect(api.switch).toHaveBeenLastCalledWith("cardA", "codex"),
+    );
+    await waitFor(() =>
+      expect(api.invoke).toHaveBeenCalledWith("desktop_action", {
+        client: "codex",
+        action: "launch",
+      }),
+    );
+    expect(api.invoke).toHaveBeenCalledWith("codex_login_matches", {
+      accountId: "A",
+    });
   });
   it("restores A if the configured login does not match B", async () => {
     api.invoke.mockImplementation(async (key, p) =>
@@ -268,7 +290,7 @@ describe("Aittcoway gateway", () => {
     const card = screen.getAllByTestId("aw-client")[0];
     fireEvent.click(within(card).getByRole("button", { name: "官方账号" }));
     expect(within(card).queryByRole("textbox")).toBeNull();
-    expect(within(card).getByText("在客户端完成官方登录")).toBeTruthy();
+    expect(await within(card).findByText("使用客户端自行登录")).toBeTruthy();
   });
   it("isolates a failed client status read", async () => {
     api.getAll.mockImplementation(async (app: string) => {

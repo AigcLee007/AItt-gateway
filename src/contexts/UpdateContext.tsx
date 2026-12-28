@@ -93,6 +93,15 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    const listener = listen<boolean>("app-update-downloading", ({ payload }) =>
+      setBackendDownloading(payload),
+    );
+    return () => {
+      void listener.then((off) => off()).catch(() => {});
+    };
+  }, []);
+
   // 后台下载在后端进行：挂载时取一次（轻量模式下主窗口会重建），之后听下载完成的事件
   useEffect(() => {
     void refreshAutoUpdate();
@@ -101,7 +110,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     // 载荷为 null：下好的版本被撤回，提示收起
     listen<ReadyUpdate | null>(UPDATE_READY_EVENT, (event) => {
       setReadyUpdate(event.payload ?? null);
-      setBackendDownloading(false);
+      if (event.payload) setBackendDownloading(false);
     })
       .then((fn) => {
         if (disposed) fn();
@@ -181,7 +190,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // 后台发现更新后补查版本说明，下载由用户在更新提示中主动确认。
+  // 后台发现更新后补查版本说明，安装由用户在更新提示中主动确认。
   const readyVersion = readyUpdate?.version;
   const recheckedVersionRef = useRef<string | null>(null);
   useEffect(() => {

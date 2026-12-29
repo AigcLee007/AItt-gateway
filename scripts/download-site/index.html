@@ -117,14 +117,15 @@ article{padding:20px 22px;display:grid;grid-template-columns:48px 1fr;align-item
 <div class="hero">
 <div id="version" role="status" class="badge">正在获取版本…</div>
 <h1>下载 <span>Aittcoway</span></h1>
-<p>一键安装 Codex 和 Claude Desktop，随时切换 API 密钥与官方账号。</p>
+<p>在 Codex 的模型菜单中直接切换 GPT、Gemini 和 Claude。</p>
 </div>
 <section class="grid" aria-label="下载安装包"></section>
 <p id="notice" role="status" hidden></p>
 <section class="help" id="guide" aria-label="安装指南">
 <details><summary>我的 Mac 应该下载哪个版本？</summary><p>打开屏幕左上角的苹果菜单，选择「关于本机」。如果「芯片」显示 Apple M 系列，请下载 Apple Silicon 版。如果「处理器」显示 Intel，请下载 Intel 版。</p></details>
 <details><summary>首次安装时出现安全提示怎么办？</summary><p>安装包未使用开发者证书签名或 Apple 公证。Windows 可能显示「未知发布者」。macOS 请先将应用拖入「应用程序」，首次打开受阻时可在「系统设置 → 隐私与安全性」查看提示。请先确认下载来源并核对 SHA-256，来源不明时请勿运行。</p></details>
-<details><summary>如何从旧版本升级？</summary><p>使用 v0.4.1 或更早版本的用户，请先手动下载并安装一次新版。自 v0.4.2 起，安装版会自动检查更新，确认后才会下载安装。</p></details>
+<details><summary>如何从旧版本升级？</summary><p>使用 v0.4.1 或更早版本的用户，请先手动下载并安装一次新版。v0.4.2 至 v0.4.5 的安装版会提示下载更新。v0.4.6 起默认在后台下载，确认后安装并重启。便携版请手动下载。</p></details>
+<details><summary>如何在 Codex 中使用多个模型？</summary><p>升级到 v0.4.8 后，在连接工作台的「模型」页填写 AITTCO API Key，点击「获取模型」和「在 Codex 中配置全部模型」。在 Codex 卡片选择「AITTCO 中转站」，保存工作后点击「应用并启动」。切回官方账号会恢复官方模型列表。可用型号取决于密钥权限和中转站接口支持，图片和向量模型可能无法用于聊天。</p></details>
 </section>
 </main>
 <footer><span>© Aittcoway</span><div class="links"><a id="checksum" hidden>SHA-256 校验文件</a><a href="https://github.com/AigcLee007/AItt-gateway/releases">版本记录 ↗</a></div></footer>

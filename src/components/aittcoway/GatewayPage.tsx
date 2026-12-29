@@ -39,6 +39,7 @@ import {
   AITTCO_TOPUP_URL,
   AITTCO_CLAUDE_DESKTOP_ROUTES,
   buildAittcowayProvider,
+  codexMenuModels,
   type AittcowayApp,
 } from "@/lib/aittcoway";
 import type { Provider } from "@/types";
@@ -471,10 +472,24 @@ export function GatewayPage({
       const commit = async () => {
         let id: string;
         if (mode === "relay") {
+          const previous = providers["aittcoway-codex"];
+          const cached = previous?.settingsConfig.modelCatalog?.models;
+          const modelIds = models.map(({ id }) => id);
+          if (
+            app === "codex" &&
+            !modelIds.length &&
+            savedKey(previous, app) === apiKey.trim() &&
+            Array.isArray(cached)
+          ) {
+            for (const entry of cached) {
+              if (typeof entry?.model === "string") modelIds.push(entry.model);
+            }
+          }
           provider = buildAittcowayProvider(
             app,
             apiKey,
             states[app]?.model ?? "",
+            modelIds,
           );
           id = provider.id;
           const existing = providers[id];
@@ -877,11 +892,20 @@ export function GatewayPage({
                             }}
                           />
                           <p className="aw-hint">
-                            {client.id === "workbuddy"
-                              ? "添加后在 WorkBuddy 的模型菜单中选择。"
-                              : client.id === "claude-desktop"
-                                ? "Sonnet、Opus、Haiku 使用所选模型。"
-                                : "选择与此客户端兼容的模型。"}
+                            {client.id === "codex"
+                              ? models.length
+                                ? `应用后重启 Codex，可在模型菜单切换 ${
+                                    codexMenuModels(
+                                      state?.model ?? "",
+                                      models.map((m) => m.id),
+                                    ).length
+                                  } 个模型。图片和向量模型可能无法对话。请使用中转站启动，官方账号会切回官方模型。`
+                                : "点击「获取模型」同步 GPT、Gemini 和 Claude，应用后重启 Codex。"
+                              : client.id === "workbuddy"
+                                ? "添加后在 WorkBuddy 的模型菜单中选择。"
+                                : client.id === "claude-desktop"
+                                  ? "Sonnet、Opus、Haiku 使用所选模型。"
+                                  : "选择与此客户端兼容的模型。"}
                           </p>
                         </div>
                       ) : isDesktop(client.id) ? (
@@ -1118,6 +1142,32 @@ export function GatewayPage({
                   </div>
                   <span>{models.length} 个</span>
                 </div>
+                {models.length > 0 && (
+                  <button
+                    className="aw-primary"
+                    disabled={busy || loading}
+                    onClick={() => {
+                      setModes((p) => ({ ...p, codex: "relay" }));
+                      setStates((p) => {
+                        const old = p.codex?.model;
+                        const model =
+                          models.find((m) => m.id === old)?.id ??
+                          models.find((m) => /^gpt-/i.test(m.id))?.id ??
+                          models[0].id;
+                        return {
+                          ...p,
+                          codex: { current: "", ...p.codex, model },
+                        };
+                      });
+                      changeSection("clients");
+                      setNotice(
+                        "已选择 Codex 中转站。请在 Codex 卡片点击「应用并启动」，官方账号仅使用官方模型。",
+                      );
+                    }}
+                  >
+                    在 Codex 中配置全部模型
+                  </button>
+                )}
                 {models.length ? (
                   <ul className="aw-model-list">
                     {models.map((model) => (
@@ -1128,10 +1178,11 @@ export function GatewayPage({
                           onClick={() => {
                             const id = /^claude-/i.test(model.id)
                               ? "claude-desktop"
-                              : /^(gpt-|codex)/i.test(model.id)
+                              : /^(gpt-|codex|gemini-)/i.test(model.id)
                                 ? "codex"
                                 : null;
                             if (id) {
+                              setModes((p) => ({ ...p, [id]: "relay" }));
                               setStates((p) => ({
                                 ...p,
                                 [id]: {

@@ -41,7 +41,7 @@ describe("Aittcoway connection configuration", () => {
           buildAittcowayProvider(app, "sk-test", `model${control}test`),
         ).toThrow();
       }
-      const model = '模型-"quoted"-\\path';
+      const model = '妯″瀷-"quoted"-\\path';
       const provider = buildAittcowayProvider(app, " sk-test ", ` ${model} `);
       expect(JSON.parse(JSON.stringify(provider))).toEqual(provider);
       if (app === "codex") {
@@ -132,6 +132,29 @@ describe("Aittcoway connection configuration", () => {
   it("does not manufacture a model or accept a blank key", () => {
     expect(() => buildAittcowayProvider("codex", "", "gpt-test")).toThrow();
     expect(() => buildAittcowayProvider("codex", "sk-test", "")).toThrow();
+  });
+  it("syncs distinct relay models to the Codex menu with the default first", () => {
+    const p = buildAittcowayProvider("codex", "sk-test", "gemini-pro", [
+      "openai/gpt-5",
+      "gemini-pro",
+      "claude-sonnet",
+      " claude-sonnet ",
+      "gemini-flash-image",
+      "gpt-image-1",
+      "gpt-audio",
+      "other",
+      "claude-\nbad",
+    ]);
+    expect(p.settingsConfig.modelCatalog.models).toEqual([
+      { model: "gemini-pro" },
+      { model: "openai/gpt-5" },
+      { model: "claude-sonnet" },
+      { model: "gemini-flash-image" },
+      { model: "gpt-image-1" },
+      { model: "gpt-audio" },
+      { model: "other" },
+    ]);
+    expect(parse(p.settingsConfig.config).model).toBe("gemini-pro");
   });
   it("escapes model names in Codex TOML and uses native Responses", () => {
     const p = buildAittcowayProvider("codex", "sk-test", 'model-"quote');

@@ -63,7 +63,9 @@ export function createManifest(
   );
   const manifest = {
     version,
-    notes: "Aittcoway " + version,
+    notes: version === "0.4.8"
+      ? "支持在 Codex 内切换 GPT、Gemini 和 Claude，修复重新应用配置后模型列表丢失的问题。升级后请在「模型」页获取模型，点击「在 Codex 中配置全部模型」，再通过中转站应用并启动。"
+      : "Aittcoway " + version,
     pub_date: date,
     platforms,
   };

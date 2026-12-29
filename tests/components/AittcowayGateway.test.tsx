@@ -329,6 +329,38 @@ describe("Aittcoway gateway", () => {
     expect(within(card).getByText("中转站已启用")).toBeTruthy();
     expect(within(card).getAllByText("尚未验证")).toHaveLength(2);
   });
+  it("passes the fetched relay models to the Codex catalog on confirmation", async () => {
+    api.models.mockResolvedValueOnce([
+      { id: "gpt-5" },
+      { id: "gemini-pro" },
+      { id: "claude-sonnet" },
+      { id: "gpt-image-1" },
+    ]);
+    mount();
+    await waitFor(() => expect(screen.queryByText("读取连接状态")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "模型" }));
+    fireEvent.change(screen.getByLabelText("AITTCO API Key"), {
+      target: { value: "sk-fixture" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "获取模型" }));
+    await screen.findByText(/模型列表已更新/);
+    fireEvent.click(
+      screen.getByRole("button", { name: "在 Codex 中配置全部模型" }),
+    );
+    const card = screen.getAllByTestId("aw-client")[0];
+    expect(within(card).getByText(/切换 4 个模型/)).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "应用配置" }));
+    fireEvent.click(screen.getByRole("button", { name: "确认应用" }));
+    await waitFor(() => expect(api.add).toHaveBeenCalledTimes(1));
+    expect(api.add.mock.calls[0][0].settingsConfig.modelCatalog.models).toEqual(
+      [
+        { model: "gpt-5" },
+        { model: "claude-sonnet" },
+        { model: "gemini-pro" },
+        { model: "gpt-image-1" },
+      ],
+    );
+  });
   it("requires confirmation before writing configuration", async () => {
     mount();
     await waitFor(() => expect(screen.queryByText("读取连接状态")).toBeNull());

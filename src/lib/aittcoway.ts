@@ -16,10 +16,21 @@ export type AittcowayApp = Extract<
   "codex" | "claude" | "claude-desktop" | "gemini" | "workbuddy"
 >;
 
+export function codexMenuModels(selected: string, ids: readonly string[]) {
+  const models = new Set([selected.trim()]);
+  for (const raw of ids) {
+    const id = raw.trim();
+    if (!/^[a-z0-9._:/-]+$/i.test(id)) continue;
+    models.add(id);
+  }
+  return [...models].filter(Boolean).map((model) => ({ model }));
+}
+
 export function buildAittcowayProvider(
   app: AittcowayApp,
   apiKey: string,
   model: string,
+  modelIds: readonly string[] = [],
 ): Provider {
   if (
     !["codex", "claude", "claude-desktop", "gemini", "workbuddy"].includes(app)
@@ -51,6 +62,7 @@ export function buildAittcowayProvider(
     const toml = (value: string) => JSON.stringify(value);
     base.settingsConfig = {
       auth: { OPENAI_API_KEY: key },
+      modelCatalog: { models: codexMenuModels(selectedModel, modelIds) },
       config: [
         'model_provider = "custom"',
         `model = ${toml(selectedModel)}`,
